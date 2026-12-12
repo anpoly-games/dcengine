@@ -119,7 +119,7 @@ Color veci2col(vec3i in)
 
 void render_cam(eecs::Registry& reg)
 {
-    eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex, float cam_resMult)
+    eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& renderTex, float cam_resMult)
     {
         eecs::query_entities(reg, [&](eecs::EntityId, float window_scaleFactor)
         {
@@ -129,7 +129,8 @@ void render_cam(eecs::Registry& reg)
 
             BeginMode2D(screenCam);
                 Rectangle sourceRect = torect(0, 0, renderTex.texture.width, -renderTex.texture.height);
-                Rectangle destRect = torect(0, 0, renderTex.texture.width * cam_resMult * window_scaleFactor, renderTex.texture.height * cam_resMult * window_scaleFactor);
+                vec2i rtexPos = eecs::get_comp_or(reg, eid, COMPID(vec2i, cam_rtexPos), vec2i{0, 0});
+                Rectangle destRect = torect(rtexPos.x, rtexPos.y, renderTex.texture.width * cam_resMult * window_scaleFactor, renderTex.texture.height * cam_resMult * window_scaleFactor);
 
                 bool hasPalette = false;
                 eecs::query_entities(reg, [&](eecs::EntityId eid, const std::vector<Color>& cam_palette, const std::vector<uint8_t>& cam_col2palette)
