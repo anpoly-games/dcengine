@@ -17,6 +17,9 @@ set(SOURCES
     renderer.cpp
     prefabs.cpp
     ui.cpp
+    gui_layout.cpp
+    gui_render.cpp
+    gui_render_assets.cpp
     audio.cpp
     player.cpp
     settings.cpp

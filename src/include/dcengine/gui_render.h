@@ -1,0 +1,45 @@
+#pragma once
+
+#include <eecs.h>
+#include <raylib.h>
+
+#include <span>
+#include <vector>
+
+namespace gui
+{
+class RenderAssets;
+
+// Maps GUI layout coordinates to a region of the window for drawing and hit testing.
+struct View
+{
+    // Screen-space rectangle that limits drawing and hit testing.
+    Rectangle clip;
+    // Screen-pixel translation applied after scaling layout coordinates.
+    Vector2 offset{};
+    // Screen pixels per layout unit.
+    float scale = 1.f;
+};
+
+// Draw visible GUI entities in a valid layout at the root's screen_position.
+// The root defaults to (0, 0) without a screen_position.
+void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, Font font,
+               const View& view);
+
+// Find the topmost visible GUI entity under a point in window pixels.
+// The candidate overload searches only the supplied IDs. Return eecs::invalid_eid on a miss.
+eecs::EntityId hit_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point);
+eecs::EntityId hit_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                       std::span<const eecs::EntityId> candidates);
+
+// Return all visible GUI entities under the point, front to back.
+std::vector<eecs::EntityId> hit_all(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point);
+
+// Find the topmost visible, clickable GUI entity with a nonempty gui_click_event.
+// Emit its event with the supplied source and return its ID, or eecs::invalid_eid.
+// The candidate overload searches only the supplied IDs.
+eecs::EntityId click_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                         eecs::EntityId source);
+eecs::EntityId click_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                         eecs::EntityId source, std::span<const eecs::EntityId> candidates);
+}
