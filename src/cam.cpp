@@ -28,8 +28,8 @@ void register_cam(eecs::Registry& reg)
                 curAngle += sign(targAngle - curAngle) * PI * 2.f;
             curAngle = move_to(curAngle, targAngle, GetFrameTime(), eecs::get_comp_or(reg, eid, COMPID(float, cam_rotSpeed), FLT_MAX));
             direction = vec3f{sinf(curAngle) * cosf(vAngle), sinf(vAngle), cosf(curAngle) * cosf(vAngle)};
-        }, COMPID(const vec3f, position), COMPID(const vec3f, direction), COMPID(const Tag, player));
-    }, COMPID(vec3f, position), COMPID(vec3f, direction), COMPID(const Camera, camera));
+        }, COMPS(position, direction, player));
+    }, COMPS(position, direction, camera));
 
 
     eecs::reg_system(reg, [&](eecs::EntityId eid, Camera& camera, const vec3f& position, const vec3f& direction, float cam_backOffset)
@@ -37,7 +37,7 @@ void register_cam(eecs::Registry& reg)
         camera.position = toRLVec3(position - direction * cam_backOffset);
         camera.target = toRLVec3(position + direction);
         camera.up = Vector3{0.f, 1.f, 0.f};
-    }, COMPID(Camera, camera), COMPID(const vec3f, position), COMPID(const vec3f, direction), COMPID(const float, cam_backOffset));
+    }, COMPS(camera, position, direction, cam_backOffset));
     eecs::reg_system(reg, [&](eecs::EntityId eid, Camera& camera, float cam_wideAngle, float cam_normalAngle)
     {
         if (IsKeyPressed(KEY_C))
@@ -47,7 +47,7 @@ void register_cam(eecs::Registry& reg)
             else
                 camera.fovy = cam_normalAngle;
         }
-    }, COMPID(Camera, camera), COMPID(const float, cam_wideAngle), COMPID(const float, cam_normalAngle));
+    }, COMPS(camera, cam_wideAngle, cam_normalAngle));
 
     eecs::reg_system(reg, [&](eecs::EntityId eid, float& cam_ambientOverride, float cam_defLightStr)
     {
@@ -64,13 +64,13 @@ void register_cam(eecs::Registry& reg)
                 cam_ambientOverride = 0.f;
             }
         }
-    }, COMPID(float, cam_ambientOverride), COMPID(const float, cam_defLightStr));
+    }, COMPS(cam_ambientOverride, cam_defLightStr));
 
     eecs::reg_enter(reg, [&](eecs::EntityId eid, int cam_resWidth, int cam_resHeight)
     {
         RenderTexture2D renderTex = LoadRenderTexture(cam_resWidth, cam_resHeight);
         eecs::set_component(reg, eid, COMPID(RenderTexture2D, renderTex), renderTex);
-    }, COMPID(const int, cam_resWidth), COMPID(const int, cam_resHeight));
+    }, COMPS(cam_resWidth, cam_resHeight));
 
     load_prefabs_from_file(reg, "res/prefabs/cam.edat");
 }
@@ -80,7 +80,7 @@ void begin_cam(eecs::Registry& reg)
     eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex)
     {
         BeginTextureMode(renderTex);
-    }, COMPID(RenderTexture2D, renderTex));
+    }, COMPS(renderTex));
     eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera)
     {
         if (!eecs::has_comp(reg, eid, COMPID(RenderTexture2D, renderTex)))
@@ -89,10 +89,10 @@ void begin_cam(eecs::Registry& reg)
         eecs::query_entities(reg, [&](eecs::EntityId, const vec4f& clear_color)
         {
             clearColor = ColorFromNormalized(toRLVec4(clear_color));
-        }, COMPID(const vec4f, clear_color));
+        }, COMPS(clear_color));
         ClearBackground(clearColor);
         BeginMode3D(camera);
-    }, COMPID(const Camera, camera));
+    }, COMPS(camera));
 }
 
 void end_cam(eecs::Registry& reg)
@@ -100,11 +100,11 @@ void end_cam(eecs::Registry& reg)
     eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera)
     {
         EndMode3D();
-    }, COMPID(const Camera, camera));
+    }, COMPS(camera));
     eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex)
     {
         EndTextureMode();
-    }, COMPID(RenderTexture2D, renderTex));
+    }, COMPS(renderTex));
 }
 
 Color veci2col(vec3i in)
@@ -173,13 +173,21 @@ void render_cam(eecs::Registry& reg)
                     UpdateTexture(dith, rimg.data);
                     DrawTexturePro(dith, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
                     UnloadImage(rimg);
+                    /*
+                    for (int i = 0; i < 8; ++i)
+                        for (int j = 0; j < 4; ++j)
+                        {
+                            constexpr int sz = 40;
+                            DrawRectangle(i * sz, j * sz, sz, sz, cam_palette[i * 4 + j]);
+                        }
+                        */
                 }, COMPS(cam_palette, cam_col2palette));
 
                 if (!hasPalette)
                     DrawTexturePro(renderTex.texture, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
             EndMode2D();
-        }, COMPID(const float, window_scaleFactor));
-    }, COMPID(RenderTexture2D, renderTex), COMPID(const float, cam_resMult));
+        }, COMPS(window_scaleFactor));
+    }, COMPS(renderTex, cam_resMult));
 }
 
 void begin_postcam(eecs::Registry& reg)
@@ -195,7 +203,7 @@ void end_postcam(eecs::Registry& reg)
     eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera)
     {
         EndDrawing();
-    }, COMPID(const Camera, camera));
+    }, COMPS(camera));
 }
 
 vec2i get_cam_wh(eecs::Registry& reg)
@@ -208,8 +216,8 @@ vec2i get_cam_wh(eecs::Registry& reg)
         {
             width = cam_resWidth * cam_resMult * window_scaleFactor;
             height = cam_resHeight * cam_resMult * window_scaleFactor;
-        }, COMPID(const int, cam_resWidth), COMPID(const int, cam_resHeight), COMPID(const float, cam_resMult));
-    }, COMPID(const float, window_scaleFactor));
+        }, COMPS(cam_resWidth, cam_resHeight, cam_resMult));
+    }, COMPS(window_scaleFactor));
     return {width, height};
 }
 

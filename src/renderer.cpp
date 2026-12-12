@@ -22,7 +22,6 @@
 
 static Shader lightingShader;
 static Light lights[MAX_LIGHTS];
-static Shader billboardShader;
 static int deathProgressLoc = -1;
 static float cachedDeathProgress = -1.f;
 
@@ -33,8 +32,6 @@ void register_renderer(eecs::Registry& reg)
     lightingShader.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(lightingShader, "viewPos");
     lightingShader.locs[SHADER_LOC_MAP_EMISSION] = GetShaderLocation(lightingShader, "emissiveMap");
     deathProgressLoc = GetShaderLocation(lightingShader, "deathProgress");
-
-    billboardShader = LoadShader(NULL, TextFormat("res/shaders/glsl%i/billboardShader.fs", GLSL_VERSION));
 
     int ambientLoc = GetShaderLocation(lightingShader, "ambient");
     float ambient[4] = { 0.1f, 0.1f, 0.1f, 1.0f };
@@ -88,7 +85,7 @@ void register_renderer(eecs::Registry& reg)
             rotation = angle;
         }, COMPID(float, rotation), COMPID(const vec3f, position), COMPID(Tag, billboard));
 
-        eecs::query_entities(reg, [&](eecs::EntityId eid, Model& model, const vec3f& position)
+        eecs::query_entities(reg, [&](eecs::EntityId eid, Model& model, const vec3f& position, Texture2D texture_diff)
         {
             model.materials[0].shader = lightingShader;
 
@@ -108,7 +105,7 @@ void register_renderer(eecs::Registry& reg)
 
             vec3f moffs = eecs::get_comp_or(reg, eid, COMPID(vec3f, modelOffs), vec3f(0,0,0));
             DrawModelEx(model, toRLVec3(position + moffs), Vector3{0.f, 1.f, 0.f}, eecs::get_comp_or(reg, eid, COMPID(float, rotation), 0.f), Vector3{1.f, 1.f, 1.f}, WHITE);
-        }, COMPID(Model, model), COMPID(const vec3f, position));
+        }, COMPS(model, position, texture_diff));
     }, COMPID(const Camera, camera));
 }
 

@@ -230,16 +230,6 @@ void register_primitives(eecs::Registry& reg)
         ent.set(COMPID(Model, model), model);
     }, COMPID(const std::string, model_filename));
 
-    eecs::reg_enter(reg, [&](eecs::EntityId eid, Model& model, const Texture2D& texture_diff)
-    {
-        SetMaterialTexture(&model.materials[0], MATERIAL_MAP_DIFFUSE, texture_diff);
-        SetMaterialTexture(&model.materials[0], MATERIAL_MAP_ALBEDO, texture_diff);
-    }, COMPID(Model, model), COMPID(const Texture2D, texture_diff));
-    eecs::reg_enter(reg, [&](eecs::EntityId eid, Model& model, const Texture2D& texture_emissive)
-    {
-        SetMaterialTexture(&model.materials[0], MATERIAL_MAP_EMISSION, texture_emissive);
-    }, COMPID(Model, model), COMPID(const Texture2D, texture_emissive));
-
     eecs::reg_enter(reg, [&](eecs::EntityId eid, float billboard_size)
     {
         Mesh mesh = { 0 };
@@ -290,5 +280,15 @@ void register_primitives(eecs::Registry& reg)
         Model model = LoadModelFromMesh(mesh);
         eecs::set_component(reg, eid, COMPID(Model, model), model);
     }, COMPID(const float, billboard_size));
+
+    eecs::reg_enter(reg, [&](eecs::EntityId eid, Model& model, const Texture2D& texture_diff)
+    {
+        SetMaterialTexture(&model.materials[0], MATERIAL_MAP_DIFFUSE, texture_diff);
+        SetMaterialTexture(&model.materials[0], MATERIAL_MAP_ALBEDO, texture_diff);
+    }, COMPS(model, texture_diff));
+    eecs::reg_enter(reg, [&](eecs::EntityId eid, Model& model, const Texture2D& texture_emissive)
+    {
+        SetMaterialTexture(&model.materials[0], MATERIAL_MAP_EMISSION, texture_emissive);
+    }, COMPID(Model, model), COMPID(const Texture2D, texture_emissive));
 }
 

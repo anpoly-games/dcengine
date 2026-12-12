@@ -35,6 +35,7 @@ int main(int argc, char** argv)
         }
     }
 
+    SetTraceLogLevel(LOG_WARNING);
     ChangeDirectory(TextFormat("%s/../Resources/", GetApplicationDirectory()));
 
     InitWindow(width, height, "The Hidden Facility");

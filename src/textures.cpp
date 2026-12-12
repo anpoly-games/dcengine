@@ -11,7 +11,6 @@ void register_textures(eecs::Registry& reg)
         eecs::EntityId texEid = eecs::find_entity(reg, entName.c_str());
         if (texEid == eecs::invalid_eid)
         {
-            printf("no ent found with %s\n", entName.c_str());
             Texture2D tex = LoadTexture(texture_filename.c_str());
             eecs::create_entity_wrap(reg, entName.c_str())
                 .set(COMPID(Texture2D, texture), tex);
