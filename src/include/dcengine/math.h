@@ -155,6 +155,9 @@ template<typename T>
 inline vec3<T> operator*(const vec3<T>& lhs, const vec3<T>& rhs) { return vec3<T>{lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z}; }
 
 template<typename T>
+inline vec3<T> operator/(const vec3<T>& lhs, const T& rhs) { return vec3<T>{lhs.x / rhs, lhs.y / rhs, lhs.z / rhs}; }
+
+template<typename T>
 inline vec2<T> operator+(const vec2<T>& lhs, const vec2<T>& rhs) { return vec2<T>{lhs.x + rhs.x, lhs.y + rhs.y}; }
 
 template<typename T>

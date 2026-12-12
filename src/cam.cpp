@@ -107,6 +107,16 @@ void end_cam(eecs::Registry& reg)
     }, COMPID(RenderTexture2D, renderTex));
 }
 
+Color veci2col(vec3i in)
+{
+    return Color{
+        uint8_t(clamp(in.x, 0, 255)),
+        uint8_t(clamp(in.y, 0, 255)),
+        uint8_t(clamp(in.z, 0, 255)),
+        255
+    };
+}
+
 void render_cam(eecs::Registry& reg)
 {
     eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex, float cam_resMult)
@@ -116,10 +126,57 @@ void render_cam(eecs::Registry& reg)
             ClearBackground(BLACK);
             Camera2D screenCam = {0};
             screenCam.zoom = 1.f;
+
             BeginMode2D(screenCam);
                 Rectangle sourceRect = torect(0, 0, renderTex.texture.width, -renderTex.texture.height);
                 Rectangle destRect = torect(0, 0, renderTex.texture.width * cam_resMult * window_scaleFactor, renderTex.texture.height * cam_resMult * window_scaleFactor);
-                DrawTexturePro(renderTex.texture, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
+
+                bool hasPalette = false;
+                eecs::query_entities(reg, [&](eecs::EntityId eid, const std::vector<Color>& cam_palette, const std::vector<uint8_t>& cam_col2palette)
+                {
+                    Image rimg = LoadImageFromTexture(renderTex.texture);
+                    hasPalette = true;
+                    vec3f derr(0.f, 0.f, 0.f);
+                    std::vector<vec3i> pixels;
+                    for (int y = 0; y < rimg.height; ++y)
+                        for (int x = 0; x < rimg.width; ++x)
+                        {
+                            Color col = ((Color*)rimg.data)[y * rimg.width + x];
+                            pixels.push_back(vec3i{col.r, col.g, col.b});
+                        }
+                    for (int y = 0; y < rimg.height; ++y)
+                        for (int x = 0; x < rimg.width; ++x)
+                        {
+                            vec3i col = pixels[y * rimg.width + x];
+                            Color bcol = veci2col(col);
+                            Color quant = cam_palette[cam_col2palette[bcol.r * 256 * 256 + bcol.g * 256 + bcol.b]];
+                            vec3i err = (col - vec3i{quant.r, quant.g, quant.b}) / 8;
+                            ((Color*)rimg.data)[y * rimg.width + x] = quant;
+                            if (x < rimg.width - 1)
+                            {
+                                pixels[(y + 0) * rimg.width + (x + 1)] += err;
+                                if (x < rimg.width - 2)
+                                    pixels[(y + 0) * rimg.width + (x + 2)] += err;
+                            }
+                            if (y < rimg.height - 1)
+                            {
+                                if (x > 0)
+                                    pixels[(y + 1) * rimg.width + (x - 1)] += err;
+                                pixels[(y + 1) * rimg.width + (x + 0)] += err;
+                                if (x < rimg.width - 1)
+                                    pixels[(y + 1) * rimg.width + (x + 1)] += err;
+                                if (y < rimg.height - 2)
+                                    pixels[(y + 2) * rimg.width + (x + 0)] += err;
+                            }
+                        }
+                    static Texture2D dith = LoadTextureFromImage(rimg);
+                    UpdateTexture(dith, rimg.data);
+                    DrawTexturePro(dith, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
+                    UnloadImage(rimg);
+                }, COMPS(cam_palette, cam_col2palette));
+
+                if (!hasPalette)
+                    DrawTexturePro(renderTex.texture, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
             EndMode2D();
         }, COMPID(const float, window_scaleFactor));
     }, COMPID(RenderTexture2D, renderTex), COMPID(const float, cam_resMult));
@@ -127,11 +184,10 @@ void render_cam(eecs::Registry& reg)
 
 void begin_postcam(eecs::Registry& reg)
 {
-    eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera)
+    eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera, RenderTexture2D& renderTex)
     {
-        if (eecs::has_comp(reg, eid, COMPID(RenderTexture2D, renderTex)))
-            BeginDrawing();
-    }, COMPID(const Camera, camera));
+        BeginDrawing();
+    }, COMPS(camera, renderTex));
 }
 
 void end_postcam(eecs::Registry& reg)
