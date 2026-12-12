@@ -149,12 +149,17 @@ float draw_bounded_font_with_shadow(Font font, const char* text, float x, float 
   return ypos + size + pad;
 }
 
+Vector2 measure_font_text(Font font, const char* text, float size, int spacing)
+{
+  const std::string visibleText = clear_text_from_color_commands(text);
+  return MeasureTextEx(font, visibleText.c_str(), size, spacing);
+}
+
 void draw_centered_font_with_shadow(Font font, const char* text, Rectangle rect, float size, int spacing, Color col, FontCentering fc, int thickness)
 {
   const bool vcenter = fc & EFC_VCENTER;
   const bool hcenter = fc & EFC_HCENTER;
-  std::string str = clear_text_from_color_commands(text);
-  Vector2 sz = MeasureTextEx(font, str.c_str(), size, spacing);
+  const Vector2 sz = measure_font_text(font, text, size, spacing);
   draw_font_with_shadow(font, text, rect.x + (hcenter ? (rect.width - sz.x) * 0.5f : 0), rect.y + (vcenter ? (rect.height - sz.y) * 0.5f : 0), size, spacing, col, thickness);
 }
 
