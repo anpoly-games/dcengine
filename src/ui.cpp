@@ -214,19 +214,27 @@ void create_ui_helper(eecs::Registry& reg, float width, float height, float scal
 
 NineRect create_9rect(Image img, int sz)
 {
+  const auto load_slice = [&](Rectangle bounds)
+  {
+    const Image slice = ImageFromImage(img, bounds);
+    const Texture2D texture = LoadTextureFromImage(slice);
+    UnloadImage(slice);
+    return texture;
+  };
+
   NineRect res;
   res.sz = sz;
-  res.rects[0] = LoadTextureFromImage(ImageFromImage(img, torect(0, 0, sz, sz)));
-  res.rects[1] = LoadTextureFromImage(ImageFromImage(img, torect(sz, 0, img.width - 2 * sz, sz)));
-  res.rects[2] = LoadTextureFromImage(ImageFromImage(img, torect(img.width - sz, 0, sz, sz)));
+  res.rects[0] = load_slice(torect(0, 0, sz, sz));
+  res.rects[1] = load_slice(torect(sz, 0, img.width - 2 * sz, sz));
+  res.rects[2] = load_slice(torect(img.width - sz, 0, sz, sz));
 
-  res.rects[3] = LoadTextureFromImage(ImageFromImage(img, torect(0, sz, sz, img.height - 2 * sz)));
-  res.rects[4] = LoadTextureFromImage(ImageFromImage(img, torect(sz, sz, img.width - 2 * sz, img.height - 2 * sz)));
-  res.rects[5] = LoadTextureFromImage(ImageFromImage(img, torect(img.width - sz, sz, sz, img.height - 2 * sz)));
+  res.rects[3] = load_slice(torect(0, sz, sz, img.height - 2 * sz));
+  res.rects[4] = load_slice(torect(sz, sz, img.width - 2 * sz, img.height - 2 * sz));
+  res.rects[5] = load_slice(torect(img.width - sz, sz, sz, img.height - 2 * sz));
 
-  res.rects[6] = LoadTextureFromImage(ImageFromImage(img, torect(0, img.height - sz, sz, sz)));
-  res.rects[7] = LoadTextureFromImage(ImageFromImage(img, torect(sz, img.height - sz, img.width - 2 * sz, sz)));
-  res.rects[8] = LoadTextureFromImage(ImageFromImage(img, torect(img.width - sz, img.height - sz, sz, sz)));
+  res.rects[6] = load_slice(torect(0, img.height - sz, sz, sz));
+  res.rects[7] = load_slice(torect(sz, img.height - sz, img.width - 2 * sz, sz));
+  res.rects[8] = load_slice(torect(img.width - sz, img.height - sz, sz, sz));
 
   for (Texture2D& tex : res.rects)
   {
