@@ -2,12 +2,41 @@
 #include <edat.h>
 #include <parsers.h>
 #include <utility>
+#include <charconv>
+#include <cmath>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include "dcengine/gui_types.h"
 #include "dcengine/prefabs.h"
 #include "dcengine/tags.h"
 #include "dcengine/math.h"
 #include "component.h"
 
 namespace fs = std::filesystem;
+
+namespace
+{
+std::optional<float> parse_nonnegative_float(std::string_view text)
+{
+    float value = 0.0f;
+    const char* end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || !std::isfinite(value) || value < 0)
+        return std::nullopt;
+    return value;
+}
+
+template<typename Component>
+void copy_gui_components(const edat::Table& table, eecs::EntityWrap& entity)
+{
+    table.getAll<Component>([&](const std::string& name, const Component& value)
+    {
+        entity.set(eecs::comp_id<Component>(name.c_str()), value);
+    });
+}
+}
 
 std::vector<eecs::EntityId> load_entities_from_file(eecs::Registry& reg, const std::string_view& filename)
 {
@@ -50,6 +79,50 @@ std::vector<eecs::EntityId> load_entities_from_file(eecs::Registry& reg, const s
         {
             return std::make_pair(eecs::create_or_find_entity(reg, std::string(str.substr(0, separator)).c_str()), std::stoi(std::string(str.substr(separator+1))));
         }
+    });
+
+    psuite.addLambdaParser<gui::Margin>("gui_margin", [](std::string_view text) -> gui::Margin
+    {
+        if (text == "auto") return gui::Margin::automatic();
+        const auto value = parse_nonnegative_float(text);
+        if (!value)
+            throw std::invalid_argument("gui_margin expects a nonnegative length or auto");
+        return *value;
+    });
+    psuite.addLambdaParser<gui::Sizing>("gui_sizing", [](std::string_view text) -> gui::Sizing
+    {
+        if (text == "fit") return {gui::SizingMode::Fit};
+        gui::SizingMode mode;
+        if (text.starts_with("fixed:"))
+        {
+            mode = gui::SizingMode::Fixed;
+            text.remove_prefix(6);
+        }
+        else if (text.starts_with("percent:"))
+        {
+            mode = gui::SizingMode::Percent;
+            text.remove_prefix(8);
+        }
+        else
+            throw std::invalid_argument("gui_sizing expects fixed:<size>, fit, or percent:<value>");
+
+        const auto value = parse_nonnegative_float(text);
+        if (!value || (mode == gui::SizingMode::Percent && *value > 100))
+            throw std::invalid_argument("Invalid gui_sizing value: " + std::string(text));
+        return {mode, *value};
+    });
+    psuite.addLambdaParser<gui::LayoutDirection>("gui_direction", [](std::string_view text)
+    {
+        if (text == "row") return gui::LayoutDirection::Row;
+        if (text == "column") return gui::LayoutDirection::Column;
+        throw std::invalid_argument("gui_direction expects row or column");
+    });
+    psuite.addLambdaParser<gui::Justification>("gui_justification", [](std::string_view text)
+    {
+        if (text == "start") return gui::Justification::Start;
+        if (text == "center") return gui::Justification::Center;
+        if (text == "end") return gui::Justification::End;
+        throw std::invalid_argument("gui_justification expects start, center, or end");
     });
 
     fs::path enemies = filename;
@@ -138,6 +211,16 @@ std::vector<eecs::EntityId> load_entities_from_file(eecs::Registry& reg, const s
             entity.set(eecs::comp_id<std::vector<std::pair<eecs::EntityId, int>>>(compName.c_str()), val);
         });
 
+        tbl.getAll<std::vector<gui::Margin>>([&](const std::string& name, const std::vector<gui::Margin>& values)
+        {
+            if (values.size() != 4)
+                throw std::invalid_argument("gui_margin requires four sides: left, right, top, bottom");
+            entity.set(eecs::comp_id<gui::Margins>(name.c_str()),
+                       gui::Margins{values[0], values[1], values[2], values[3]});
+        });
+        copy_gui_components<gui::Sizing>(tbl, entity);
+        copy_gui_components<gui::LayoutDirection>(tbl, entity);
+        copy_gui_components<gui::Justification>(tbl, entity);
         processPrefab(entity.eid);
         res.push_back(entity.eid);
     });
