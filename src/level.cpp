@@ -207,7 +207,7 @@ eecs::Registry* change_level(eecs::Registry& reg, std::unordered_map<std::string
     return &reg;
 }
 
-void preload_levels(std::unordered_map<std::string, eecs::Registry*>& registries, float width, float height, float scaleFactor)
+void preload_levels(std::unordered_map<std::string, eecs::Registry*>& registries, float width, float height, float scaleFactor, bool fixResolution)
 {
     edat::ParserSuite psuite;
     psuite.addLambdaParser<std::string>("str", [](const std::string_view& str) -> std::string { return std::string(str); });
@@ -223,7 +223,7 @@ void preload_levels(std::unordered_map<std::string, eecs::Registry*>& registries
             if (!fs::exists(fullPath))
                 continue; // this is an error
             eecs::Registry* rNew = new eecs::Registry();
-            create_ui_helper(*rNew, width, height, scaleFactor);
+            create_ui_helper(*rNew, width, height, scaleFactor, fixResolution);
             restart_world(*rNew);
 
             load_entities_from_file(*rNew, fullPath.string().c_str());

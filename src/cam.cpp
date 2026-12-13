@@ -121,16 +121,22 @@ void render_cam(eecs::Registry& reg)
 {
     eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& renderTex, float cam_resMult)
     {
+        bool hasRtex = false;
+        eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& window_rtex)
+        {
+            hasRtex = true;
+        }, COMPS(window_rtex));
         eecs::query_entities(reg, [&](eecs::EntityId, float window_scaleFactor)
         {
             ClearBackground(BLACK);
             Camera2D screenCam = {0};
             screenCam.zoom = 1.f;
+            float scaleFactor = hasRtex ? 1.f : window_scaleFactor;
 
             BeginMode2D(screenCam);
                 Rectangle sourceRect = torect(0, 0, renderTex.texture.width, -renderTex.texture.height);
                 vec2i rtexPos = eecs::get_comp_or(reg, eid, COMPID(vec2i, cam_rtexPos), vec2i{0, 0});
-                Rectangle destRect = torect(rtexPos.x, rtexPos.y, renderTex.texture.width * cam_resMult * window_scaleFactor, renderTex.texture.height * cam_resMult * window_scaleFactor);
+                Rectangle destRect = torect(rtexPos.x, rtexPos.y, renderTex.texture.width * cam_resMult * scaleFactor, renderTex.texture.height * cam_resMult * scaleFactor);
 
                 bool hasPalette = false;
                 static bool usePalette = true;
