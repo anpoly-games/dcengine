@@ -133,9 +133,13 @@ void render_cam(eecs::Registry& reg)
                 Rectangle destRect = torect(rtexPos.x, rtexPos.y, renderTex.texture.width * cam_resMult * window_scaleFactor, renderTex.texture.height * cam_resMult * window_scaleFactor);
 
                 bool hasPalette = false;
-                static int paletteIdx = 0;
+                static bool usePalette = true;
+                if (IsKeyPressed(KEY_P))
+                    usePalette = !usePalette;
                 eecs::query_entities(reg, [&](eecs::EntityId eid, const std::vector<Color>& cam_palette, const std::vector<uint8_t>& cam_col2palette, int cam_paletteResDiv)
                 {
+                    if (!usePalette)
+                        return;
                     Image rimg = LoadImageFromTexture(renderTex.texture);
                     hasPalette = true;
                     // TODO: move out
