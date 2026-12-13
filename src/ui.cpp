@@ -208,13 +208,18 @@ void register_ui(eecs::Registry& reg)
   // do nothing yet
 }
 
-void create_ui_helper(eecs::Registry& reg, float width, float height, float scaleFactor)
+void create_ui_helper(eecs::Registry& reg, float width, float height, float scaleFactor, bool fixResolution)
 {
-    printf("setting scale to %.2f\n", scaleFactor);
-    eecs::create_entity_wrap(reg)
+    auto ent =
+        eecs::create_entity_wrap(reg)
         .set(COMPID(float, window_width), width)
         .set(COMPID(float, window_height), height)
         .set(COMPID(float, window_scaleFactor), scaleFactor);
+    if (fixResolution)
+    {
+        RenderTexture2D renderTex = LoadRenderTexture(width, height);
+        ent.set(COMPID(RenderTexture2D, window_rtex), renderTex);
+    }
 }
 
 NineRect create_9rect(Image img, int sz)

@@ -28,7 +28,7 @@ void draw_ui(eecs::Registry& reg, float width, float height, float scaleFactor);
 void draw_game_ui(eecs::Registry& reg);
 
 void register_ui(eecs::Registry& reg);
-void create_ui_helper(eecs::Registry& reg, float width, float height, float scaleFactor);
+void create_ui_helper(eecs::Registry& reg, float width, float height, float scaleFactor, bool fixResolution = false);
 
 template<typename Vec>
 inline bool is_vec_in_rect(const Vec& v, Rectangle r) { return v.x >= r.x && v.y >= r.y && v.x <= r.x + r.width && v.y <= r.y + r.height; }

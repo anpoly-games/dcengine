@@ -138,6 +138,7 @@ void render_cam(eecs::Registry& reg)
                 {
                     Image rimg = LoadImageFromTexture(renderTex.texture);
                     hasPalette = true;
+                    // TODO: move out
                     vec3f derr(0.f, 0.f, 0.f);
                     std::vector<vec3i> pixels;
                     for (int y = 0; y < rimg.height; ++y)
@@ -197,18 +198,34 @@ void render_cam(eecs::Registry& reg)
 
 void begin_postcam(eecs::Registry& reg)
 {
-    eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera, RenderTexture2D& renderTex)
+    bool hasRtex = false;
+    eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& window_rtex)
     {
+        BeginTextureMode(window_rtex);
+        ClearBackground(BLACK);
+        hasRtex = true;
+    }, COMPS(window_rtex));
+
+    if (!hasRtex)
         BeginDrawing();
-    }, COMPS(camera, renderTex));
 }
 
 void end_postcam(eecs::Registry& reg)
 {
-    eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera)
+    bool hasRtex = false;
+    eecs::query_entities(reg, [&](eecs::EntityId eid, float window_width, float window_height, float window_scaleFactor, RenderTexture2D& window_rtex)
     {
-        EndDrawing();
-    }, COMPS(camera));
+        EndTextureMode();
+        hasRtex = true;
+        Camera2D screenCam = {0};
+        screenCam.zoom = 1.f;
+        BeginMode2D(screenCam);
+            Rectangle sourceRect = torect(0, 0, window_rtex.texture.width, -window_rtex.texture.height);
+            Rectangle destRect = torect(0, 0, window_rtex.texture.width * window_scaleFactor, window_rtex.texture.height * window_scaleFactor);
+            DrawTexturePro(window_rtex.texture, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
+        EndMode2D();
+    }, COMPS(window_width, window_height, window_scaleFactor, window_rtex));
+    EndDrawing();
 }
 
 vec2i get_cam_wh(eecs::Registry& reg)
