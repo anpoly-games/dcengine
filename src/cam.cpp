@@ -133,7 +133,8 @@ void render_cam(eecs::Registry& reg)
                 Rectangle destRect = torect(rtexPos.x, rtexPos.y, renderTex.texture.width * cam_resMult * window_scaleFactor, renderTex.texture.height * cam_resMult * window_scaleFactor);
 
                 bool hasPalette = false;
-                eecs::query_entities(reg, [&](eecs::EntityId eid, const std::vector<Color>& cam_palette, const std::vector<uint8_t>& cam_col2palette)
+                static int paletteIdx = 0;
+                eecs::query_entities(reg, [&](eecs::EntityId eid, const std::vector<Color>& cam_palette, const std::vector<uint8_t>& cam_col2palette, int cam_paletteResDiv)
                 {
                     Image rimg = LoadImageFromTexture(renderTex.texture);
                     hasPalette = true;
@@ -145,12 +146,15 @@ void render_cam(eecs::Registry& reg)
                             Color col = ((Color*)rimg.data)[y * rimg.width + x];
                             pixels.push_back(vec3i{col.r, col.g, col.b});
                         }
+                    constexpr int resDiv = 2;
+                    int res = 256 / cam_paletteResDiv;
+                    int rd = cam_paletteResDiv;
                     for (int y = 0; y < rimg.height; ++y)
                         for (int x = 0; x < rimg.width; ++x)
                         {
                             vec3i col = pixels[y * rimg.width + x];
                             Color bcol = veci2col(col);
-                            Color quant = cam_palette[cam_col2palette[bcol.r * 256 * 256 + bcol.g * 256 + bcol.b]];
+                            Color quant = cam_palette[cam_col2palette[bcol.r / rd * res * res + bcol.g / rd * res + bcol.b / rd]];
                             vec3i err = (col - vec3i{quant.r, quant.g, quant.b}) / 8;
                             ((Color*)rimg.data)[y * rimg.width + x] = quant;
                             if (x < rimg.width - 1)
@@ -182,7 +186,7 @@ void render_cam(eecs::Registry& reg)
                             DrawRectangle(i * sz, j * sz, sz, sz, cam_palette[i * 4 + j]);
                         }
                         */
-                }, COMPS(cam_palette, cam_col2palette));
+                }, COMPS(cam_palette, cam_col2palette, cam_paletteResDiv));
 
                 if (!hasPalette)
                     DrawTexturePro(renderTex.texture, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
