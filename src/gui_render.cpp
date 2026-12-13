@@ -61,7 +61,7 @@ void visit_tree(eecs::Registry& reg, eecs::EntityId id, const View& view, vec2f 
                 Rectangle ancestor_clip, const Visit& visit)
 {
     auto entity = eecs::wrap_entity(reg, id);
-    if (!entity.get_or(COMPID(bool, gui_visible), false))
+    if (!entity.get_or(COMPID(bool, gui_visible), true))
         return;
 
     const Rectangle box = bounds(entity, view, origin);
