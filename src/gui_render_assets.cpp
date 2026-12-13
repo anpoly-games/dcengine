@@ -21,8 +21,11 @@ void RenderAssets::clear()
             UnloadTexture(slice);
     for (const auto& [path, image] : images)
         UnloadTexture(image);
+    for (const auto& [key, font] : fonts)
+        UnloadFont(font);
     borders.clear();
     images.clear();
+    fonts.clear();
 }
 
 const NineRect* RenderAssets::load_border(eecs::EntityWrap asset)
@@ -68,5 +71,30 @@ Texture2D RenderAssets::load_image(eecs::EntityWrap asset)
     else
         TraceLog(LOG_WARNING, "Could not load gui_image asset %u (texture '%s')", static_cast<unsigned>(asset.eid), path.c_str());
     return texture;
+}
+
+const Font* RenderAssets::load_font(eecs::EntityWrap asset)
+{
+    const auto path = asset.get_or(COMPID(std::string, font_filename), {});
+    const int base_size = asset.get_or(COMPID(int, font_base_size), 0);
+    if (!path.empty() && base_size > 0)
+    {
+        const auto key = std::pair{path, base_size};
+        if (const auto found = fonts.find(key); found != fonts.end())
+            return &found->second;
+
+        const Font font = LoadFontEx(path.c_str(), base_size, nullptr, 0);
+        if (font.texture.id != GetFontDefault().texture.id)
+        {
+            if (IsFontValid(font) && IsTextureValid(font.texture))
+                return &fonts.emplace(key, font).first->second;
+
+            if (font.glyphs || font.recs || font.texture.id != 0)
+                UnloadFont(font);
+        }
+    }
+    TraceLog(LOG_WARNING, "Could not load GUI font asset %u (font '%s', base size %d)",
+             static_cast<unsigned>(asset.eid), path.c_str(), base_size);
+    return nullptr;
 }
 }

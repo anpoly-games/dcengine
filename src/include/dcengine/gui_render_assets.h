@@ -15,7 +15,7 @@ struct Registry;
 
 namespace gui
 {
-// Owns the textures for GUI images and nine-slice borders. Clear the cache
+// Owns GUI image textures, nine-slice borders, and fonts. Clear the cache
 // or destroy it before closing the graphics context.
 class RenderAssets
 {
@@ -31,10 +31,14 @@ public:
     // Return nullptr or an empty texture if the asset fails to load.
     const NineRect* load_border(eecs::EntityWrap asset);
     Texture2D load_image(eecs::EntityWrap asset);
+
+    // Cache fonts by font_filename and font_base_size. Return nullptr on failure.
+    const Font* load_font(eecs::EntityWrap asset);
     void clear();
 
 private:
     std::map<std::pair<std::string, int>, NineRect> borders;
     std::unordered_map<std::string, Texture2D> images;
+    std::map<std::pair<std::string, int>, Font> fonts;
 };
 }

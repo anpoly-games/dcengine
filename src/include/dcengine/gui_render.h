@@ -23,8 +23,7 @@ struct View
 
 // Draw visible GUI entities in a valid layout at the root's screen_position.
 // The root defaults to (0, 0) without a screen_position.
-void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, Font font,
-               const View& view);
+void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, const View& view);
 
 // Find the topmost visible GUI entity under a point in window pixels.
 // The candidate overload searches only the supplied IDs. Return eecs::invalid_eid on a miss.

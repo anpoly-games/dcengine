@@ -18,6 +18,7 @@ struct TextStyle
     int spacing;
     vec4f color;
     Justification align;
+    eecs::EntityId font;
 };
 
 inline std::optional<TextStyle> read_text_style(eecs::EntityWrap& entity)
@@ -31,6 +32,7 @@ inline std::optional<TextStyle> read_text_style(eecs::EntityWrap& entity)
         return std::nullopt;
     const auto color = style.get_or(COMPID(vec4f, color), {1.f, 1.f, 1.f, 1.f});
     const auto align = style.get_or(COMPID(Justification, align), Justification::Center);
-    return TextStyle{size, static_cast<int>(spacing), color, align};
+    const auto font = style.get_or(COMPID(eecs::EntityId, font), eecs::invalid_eid);
+    return TextStyle{size, static_cast<int>(spacing), color, align, font};
 }
 }

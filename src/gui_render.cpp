@@ -113,8 +113,7 @@ eecs::EntityId emit_top_click(eecs::Registry& reg, eecs::EntityId root, const Vi
 }
 }
 
-void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, Font font,
-               const View& view)
+void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, const View& view)
 {
     if (!has_area(view.clip) || !eecs::get_comp_or(reg, root, COMPID(bool, gui_layout_valid), false))
         return;
@@ -159,6 +158,9 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, F
                 const auto style = read_text_style(entity);
                 if (!style)
                     return;
+                const Font* custom_font = style->font != eecs::invalid_eid
+                    ? assets.load_font(eecs::wrap_entity(reg, style->font)) : nullptr;
+                const Font font = custom_font ? *custom_font : GetFontDefault();
                 const float size = style->size * view.scale;
                 const auto measured = measure_font_text(font, text.c_str(), size, style->spacing);
                 const auto& box = geometry.content;
