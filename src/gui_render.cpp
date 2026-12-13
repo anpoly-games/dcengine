@@ -61,6 +61,9 @@ void visit_tree(eecs::Registry& reg, eecs::EntityId id, const View& view, vec2f 
                 Rectangle ancestor_clip, const Visit& visit)
 {
     auto entity = eecs::wrap_entity(reg, id);
+    if (!entity.get_or(COMPID(bool, gui_visible), false))
+        return;
+
     const Rectangle box = bounds(entity, view, origin);
     if (!std::isfinite(box.x) || !std::isfinite(box.y))
         return;
@@ -71,8 +74,7 @@ void visit_tree(eecs::Registry& reg, eecs::EntityId id, const View& view, vec2f 
         box.height - (padding.z + padding.w) * view.scale
     };
     const Rectangle content_clip = GetCollisionRec(ancestor_clip, content);
-    if (entity.get_or(COMPID(bool, gui_visible), false))
-        visit(entity, NodeGeometry{box, content, ancestor_clip, content_clip});
+    visit(entity, NodeGeometry{box, content, ancestor_clip, content_clip});
 
     if (has_area(content_clip))
     {
