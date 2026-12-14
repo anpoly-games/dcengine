@@ -190,7 +190,7 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
                 else if (style->align == Justification::End)
                     x += spare_width;
                 const float y = box.y + (box.height - measured.y) * 0.5f;
-                draw_font_with_shadow(font, text.c_str(), x, y, size, style->spacing,
+                draw_font_with_shadow(font, text.c_str(), std::round(x), std::round(y), size, style->spacing,
                                       ColorFromNormalized(toRLVec4(style->color)));
             }, text_component);
             EndScissorMode();
