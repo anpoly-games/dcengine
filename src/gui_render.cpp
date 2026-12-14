@@ -147,13 +147,30 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
         if (!has_area(geometry.content_clip))
             return;
         const auto image_id = valid_image_type ? entity.get_or(image_component, eecs::invalid_eid) : eecs::invalid_eid;
-        const auto image = image_id != eecs::invalid_eid ? assets.load_image(eecs::wrap_entity(reg, image_id)) : Texture2D{};
+        Texture2D image{};
+        bool flip_y = false;
+        if (image_id != eecs::invalid_eid)
+        {
+            auto asset = eecs::wrap_entity(reg, image_id);
+            constexpr auto render_texture = COMPID(RenderTexture2D, gui_render_texture);
+            // The image asset borrows its render texture from the caller.
+            flip_y = asset.has(render_texture);
+            image = flip_y ? asset.get_or(render_texture, {}).texture : assets.load_image(asset);
+        }
         constexpr auto text_component = COMPID(std::string, gui_text);
         if (IsTextureValid(image) || entity.has(text_component))
         {
             begin_clip(geometry.content_clip);
             if (IsTextureValid(image))
-                draw_centered_texture(image, geometry.content, view.scale);
+            {
+                const auto& box = geometry.content;
+                const float width = image.width * view.scale;
+                const float height = image.height * view.scale;
+                const Rectangle source = torect(0, 0, image.width, flip_y ? -image.height : image.height);
+                const Rectangle destination{box.x + (box.width - width) * 0.5f, box.y + (box.height - height) * 0.5f,
+                                            width, height};
+                DrawTexturePro(image, source, destination, {}, 0.f, WHITE);
+            }
 
             entity.query_comp([&](const std::string& text)
             {
