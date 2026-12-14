@@ -217,7 +217,7 @@ void create_ui_helper(eecs::Registry& reg, float width, float height, float scal
         .set(COMPID(float, window_scaleFactor), scaleFactor);
     if (fixResolution)
     {
-        RenderTexture2D renderTex = LoadRenderTexture(width, height);
+        RenderTexture2D renderTex = LoadRenderTexture(width / scaleFactor, height / scaleFactor);
         ent.set(COMPID(RenderTexture2D, window_rtex), renderTex);
     }
 }
