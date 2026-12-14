@@ -5,12 +5,15 @@
 #include <edat.h>
 #include <parsers.h>
 #include <float.h>
+#include <unordered_set>
 
 #include "dcengine/math.h"
 #include "dcengine/cam.h"
 #include "dcengine/tags.h"
 #include "dcengine/renderer.h"
 #include "dcengine/prefabs.h"
+
+static bool usePalette = true;
 
 void register_cam(eecs::Registry& reg)
 {
@@ -77,6 +80,9 @@ void register_cam(eecs::Registry& reg)
 
 void begin_cam(eecs::Registry& reg)
 {
+    if (IsKeyPressed(KEY_P))
+        usePalette = !usePalette;
+
     eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex)
     {
         BeginTextureMode(renderTex);
@@ -107,7 +113,7 @@ void end_cam(eecs::Registry& reg)
     }, COMPS(renderTex));
 }
 
-Color veci2col(vec3i in)
+static Color veci2col(vec3i in)
 {
     return Color{
         uint8_t(clamp(in.x, 0, 255)),
@@ -115,6 +121,71 @@ Color veci2col(vec3i in)
         uint8_t(clamp(in.z, 0, 255)),
         255
     };
+}
+
+static Color apply_palette(Color rgb, const std::vector<Color>& palette, const std::vector<uint8_t>& lookup,
+                           int divisor, int levels)
+{
+    const int r = rgb.r / divisor;
+    const int g = rgb.g / divisor;
+    const int b = rgb.b / divisor;
+    return palette[lookup[(r * levels + g) * levels + b]];
+}
+
+static void dither_palette(Image rimg, const std::vector<Color>& palette, const std::vector<uint8_t>& lookup,
+                           int divisor, int levels)
+{
+    std::vector<vec3i> pixels;
+    for (int y = 0; y < rimg.height; ++y)
+        for (int x = 0; x < rimg.width; ++x)
+        {
+            Color col = ((Color*)rimg.data)[y * rimg.width + x];
+            pixels.push_back(vec3i{col.r, col.g, col.b});
+        }
+    for (int y = 0; y < rimg.height; ++y)
+        for (int x = 0; x < rimg.width; ++x)
+        {
+            vec3i col = pixels[y * rimg.width + x];
+            Color bcol = veci2col(col);
+            Color quant = apply_palette(bcol, palette, lookup, divisor, levels);
+            vec3i err = (col - vec3i{quant.r, quant.g, quant.b}) / 8;
+            ((Color*)rimg.data)[y * rimg.width + x] = quant;
+            if (x < rimg.width - 1)
+            {
+                pixels[(y + 0) * rimg.width + (x + 1)] += err;
+                if (x < rimg.width - 2)
+                    pixels[(y + 0) * rimg.width + (x + 2)] += err;
+            }
+            if (y < rimg.height - 1)
+            {
+                if (x > 0)
+                    pixels[(y + 1) * rimg.width + (x - 1)] += err;
+                pixels[(y + 1) * rimg.width + (x + 0)] += err;
+                if (x < rimg.width - 1)
+                    pixels[(y + 1) * rimg.width + (x + 1)] += err;
+                if (y < rimg.height - 2)
+                    pixels[(y + 2) * rimg.width + (x + 0)] += err;
+            }
+        }
+}
+
+static void quantize_frame(Image image, const std::vector<Color>& palette, const std::vector<uint8_t>& lookup,
+                           int divisor, int levels)
+{
+    std::unordered_set<int> exactColors;
+    for (const auto color : palette)
+        exactColors.insert(ColorToInt({color.r, color.g, color.b, 255}));
+
+    auto* pixels = static_cast<Color*>(image.data);
+    for (int i = 0; i < image.width * image.height; ++i)
+    {
+        auto& pixel = pixels[i];
+        if (!exactColors.contains(ColorToInt({pixel.r, pixel.g, pixel.b, 255})))
+        {
+            const auto mapped = apply_palette(pixel, palette, lookup, divisor, levels);
+            pixel = {mapped.r, mapped.g, mapped.b, pixel.a};
+        }
+    }
 }
 
 void render_cam(eecs::Registry& reg)
@@ -139,64 +210,18 @@ void render_cam(eecs::Registry& reg)
                 Rectangle destRect = torect(rtexPos.x, rtexPos.y, renderTex.texture.width * cam_resMult * scaleFactor, renderTex.texture.height * cam_resMult * scaleFactor);
 
                 bool hasPalette = false;
-                static bool usePalette = true;
-                if (IsKeyPressed(KEY_P))
-                    usePalette = !usePalette;
-                eecs::query_entities(reg, [&](eecs::EntityId eid, const std::vector<Color>& cam_palette, const std::vector<uint8_t>& cam_col2palette, int cam_paletteResDiv)
+                eecs::query_entities(reg, [&](eecs::EntityId, const std::vector<Color>& cam_palette,
+                                              const std::vector<uint8_t>& cam_col2palette, int cam_paletteResDiv)
                 {
                     if (!usePalette)
                         return;
                     Image rimg = LoadImageFromTexture(renderTex.texture);
                     hasPalette = true;
-                    // TODO: move out
-                    vec3f derr(0.f, 0.f, 0.f);
-                    std::vector<vec3i> pixels;
-                    for (int y = 0; y < rimg.height; ++y)
-                        for (int x = 0; x < rimg.width; ++x)
-                        {
-                            Color col = ((Color*)rimg.data)[y * rimg.width + x];
-                            pixels.push_back(vec3i{col.r, col.g, col.b});
-                        }
-                    constexpr int resDiv = 2;
-                    int res = 256 / cam_paletteResDiv;
-                    int rd = cam_paletteResDiv;
-                    for (int y = 0; y < rimg.height; ++y)
-                        for (int x = 0; x < rimg.width; ++x)
-                        {
-                            vec3i col = pixels[y * rimg.width + x];
-                            Color bcol = veci2col(col);
-                            Color quant = cam_palette[cam_col2palette[bcol.r / rd * res * res + bcol.g / rd * res + bcol.b / rd]];
-                            vec3i err = (col - vec3i{quant.r, quant.g, quant.b}) / 8;
-                            ((Color*)rimg.data)[y * rimg.width + x] = quant;
-                            if (x < rimg.width - 1)
-                            {
-                                pixels[(y + 0) * rimg.width + (x + 1)] += err;
-                                if (x < rimg.width - 2)
-                                    pixels[(y + 0) * rimg.width + (x + 2)] += err;
-                            }
-                            if (y < rimg.height - 1)
-                            {
-                                if (x > 0)
-                                    pixels[(y + 1) * rimg.width + (x - 1)] += err;
-                                pixels[(y + 1) * rimg.width + (x + 0)] += err;
-                                if (x < rimg.width - 1)
-                                    pixels[(y + 1) * rimg.width + (x + 1)] += err;
-                                if (y < rimg.height - 2)
-                                    pixels[(y + 2) * rimg.width + (x + 0)] += err;
-                            }
-                        }
+                    dither_palette(rimg, cam_palette, cam_col2palette, cam_paletteResDiv, 256 / cam_paletteResDiv);
                     static Texture2D dith = LoadTextureFromImage(rimg);
                     UpdateTexture(dith, rimg.data);
                     DrawTexturePro(dith, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
                     UnloadImage(rimg);
-                    /*
-                    for (int i = 0; i < 8; ++i)
-                        for (int j = 0; j < 4; ++j)
-                        {
-                            constexpr int sz = 40;
-                            DrawRectangle(i * sz, j * sz, sz, sz, cam_palette[i * 4 + j]);
-                        }
-                        */
                 }, COMPS(cam_palette, cam_col2palette, cam_paletteResDiv));
 
                 if (!hasPalette)
@@ -226,6 +251,17 @@ void end_postcam(eecs::Registry& reg)
     eecs::query_entities(reg, [&](eecs::EntityId eid, float window_width, float window_height, float window_scaleFactor, RenderTexture2D& window_rtex)
     {
         EndTextureMode();
+        if (usePalette)
+        {
+            eecs::query_entities(reg, [&](eecs::EntityId, const std::vector<Color>& cam_palette,
+                                          const std::vector<uint8_t>& cam_col2palette, int cam_paletteResDiv)
+            {
+                const Image image = LoadImageFromTexture(window_rtex.texture);
+                quantize_frame(image, cam_palette, cam_col2palette, cam_paletteResDiv, 256 / cam_paletteResDiv);
+                UpdateTexture(window_rtex.texture, image.data);
+                UnloadImage(image);
+            }, COMPS(cam_palette, cam_col2palette, cam_paletteResDiv));
+        }
         hasRtex = true;
         Camera2D screenCam = {0};
         screenCam.zoom = 1.f;
