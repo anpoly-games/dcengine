@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gui
@@ -196,6 +197,21 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
             EndScissorMode();
         }
     });
+}
+
+void draw_roots(eecs::Registry& reg, RenderAssets& assets, const View& view)
+{
+    constexpr auto draw_order = COMPID(int, gui_draw_order);
+    std::vector<std::pair<int, eecs::EntityId>> roots;
+    eecs::query_entities(reg, [&](eecs::EntityId root, bool layout_valid)
+    {
+        if (layout_valid)
+            roots.emplace_back(eecs::get_comp_or(reg, root, draw_order, 0), root);
+    }, COMPID(const bool, gui_layout_valid));
+
+    std::sort(roots.begin(), roots.end());
+    for (const auto& [order, root] : roots)
+        draw_tree(reg, root, assets, view);
 }
 
 eecs::EntityId hit_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point)
