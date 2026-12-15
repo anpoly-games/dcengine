@@ -290,4 +290,11 @@ inline vec3i pos_to_grid3d(const vec3f& pos)
   return vec3i{(int)roundf(pos.x), (int)roundf(pos.y), (int)roundf(pos.z)};
 }
 
+template <typename T>
+inline T safediv(T num, T denom)
+{
+    if (denom == 0.0) // TODO: not strict equality
+        return denom;
+    return num / denom;
+}
 
