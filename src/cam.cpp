@@ -75,6 +75,12 @@ void register_cam(eecs::Registry& reg)
         eecs::set_component(reg, eid, COMPID(RenderTexture2D, renderTex), renderTex);
     }, COMPS(cam_resWidth, cam_resHeight));
 
+    eecs::reg_enter(reg, [&](eecs::EntityId eid, int cam_resWidth, int cam_resHeight, int cam_msaa)
+    {
+        RenderTexture2D renderTexMSAA = LoadRenderTexture(cam_resWidth * cam_msaa, cam_resHeight * cam_msaa);
+        eecs::set_component(reg, eid, COMPID(RenderTexture2D, renderTexMSAA), renderTexMSAA);
+    }, COMPS(cam_resWidth, cam_resHeight, cam_msaa));
+
     load_prefabs_from_file(reg, "res/prefabs/cam.edat");
 }
 
@@ -83,9 +89,14 @@ void begin_cam(eecs::Registry& reg)
     if (IsKeyPressed(KEY_P))
         usePalette = !usePalette;
 
-    eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex)
+    eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& renderTex)
     {
-        BeginTextureMode(renderTex);
+        bool hasMSAA = eecs::query_components(reg, eid, [&](RenderTexture2D& renderTexMSAA)
+        {
+            BeginTextureMode(renderTexMSAA);
+        }, COMPS(renderTexMSAA));
+        if (!hasMSAA)
+            BeginTextureMode(renderTex);
     }, COMPS(renderTex));
     eecs::query_entities(reg, [&](eecs::EntityId eid, const Camera& camera)
     {
@@ -111,6 +122,20 @@ void end_cam(eecs::Registry& reg)
     {
         EndTextureMode();
     }, COMPS(renderTex));
+    eecs::query_entities(reg, [&](eecs::EntityId, RenderTexture2D& renderTex, RenderTexture2D& renderTexMSAA)
+    {
+        SetTextureFilter(renderTexMSAA.texture, TEXTURE_FILTER_BILINEAR);
+        Rectangle sourceRect = torect(0, 0, renderTexMSAA.texture.width, -renderTexMSAA.texture.height);
+        Rectangle destRect = torect(0, 0, renderTex.texture.width, renderTex.texture.height);
+        BeginTextureMode(renderTex);
+            ClearBackground(BLACK);
+            Camera2D screenCam = {0};
+            screenCam.zoom = 1.f;
+            BeginMode2D(screenCam);
+                DrawTexturePro(renderTexMSAA.texture, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
+            EndMode2D();
+        EndTextureMode();
+    }, COMPS(renderTex, renderTexMSAA));
 }
 
 static Color veci2col(vec3i in)
