@@ -5,6 +5,7 @@
 #include "dcengine/primitives.h"
 #include "dcengine/textures.h"
 #include "dcengine/math.h"
+#include "dcengine/tags.h"
 
 static void fix_cube_coords(Mesh& mesh, const vec3f& tcMult)
 {
@@ -291,6 +292,16 @@ void register_primitives(eecs::Registry& reg)
         Model model = gen_billboard(vec2f{billboard_size, billboard_size});
         eecs::set_component(reg, eid, COMPID(Model, model), model);
     }, COMPS(billboard_size));
+
+    eecs::reg_enter(reg, [&](eecs::EntityId eid, float billboard_size, Tag occupiesCell)
+    {
+        eecs::set_component(reg, eid, COMPID(vec2f, verticalOccupancy), vec2f(-billboard_size * 0.5f, billboard_size * 0.5f));
+    }, COMPS(billboard_size, occupiesCell));
+
+    eecs::reg_enter(reg, [&](eecs::EntityId eid, vec2f billboard_size2d, Tag occupiesCell)
+    {
+        eecs::set_component(reg, eid, COMPID(vec2f, verticalOccupancy), vec2f(-billboard_size2d.y * 0.5f, billboard_size2d.y * 0.5f));
+    }, COMPS(billboard_size2d, occupiesCell));
 
     eecs::reg_enter(reg, [&](eecs::EntityId eid, Model& model, const Texture2D& texture_diff)
     {
