@@ -36,10 +36,12 @@ void register_textures(eecs::Registry& reg)
             Image img = LoadImage(texture_filename.c_str());
 
             Image grown = ImageFromChannel(img, 3);
-            float growKernel[9] = {1.f, 1.f, 1.f, 1.f, 0.f, 1.f, 1.f, 1.f, 1.f};
+            float growKernel[9] = {0.f, 1.f, 0.f, 1.f, 0.f, 1.f, 0.f, 1.f, 0.f};
             ImageKernelConvolution(&grown, growKernel, 9);
+            Image grownWithAlpha = ImageCopy(grown);
+            ImageAlphaMask(&grownWithAlpha, grown);
 
-            Texture2D outlineTex = LoadTextureFromImage(grown);
+            Texture2D outlineTex = LoadTextureFromImage(grownWithAlpha);
 
             eecs::create_entity_wrap(reg, entName.c_str())
                 .set(COMPID(Texture2D, texture), outlineTex);
@@ -47,6 +49,7 @@ void register_textures(eecs::Registry& reg)
 
             UnloadImage(img);
             UnloadImage(grown);
+            UnloadImage(grownWithAlpha);
         }
         else
         {
