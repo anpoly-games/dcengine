@@ -41,6 +41,8 @@ Rectangle bounds(eecs::EntityWrap& entity, const View& view, vec2f origin)
 }
 
 constexpr auto border_component = COMPID(eecs::EntityId, gui_border);
+constexpr auto border_color_component = COMPID(vec4f, gui_border_color);
+constexpr auto border_thickness_component = COMPID(float, gui_border_thickness);
 constexpr auto image_component = COMPID(eecs::EntityId, gui_image);
 
 bool asset_reference_type_is_valid(const eecs::Registry& reg, eecs::ComponentId<eecs::EntityId> component)
@@ -132,9 +134,24 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
     visit_tree(reg, root, view, origin, view.clip, [&](eecs::EntityWrap& entity, const NodeGeometry& geometry)
     {
         const auto border_id = valid_border_type ? entity.get_or(border_component, eecs::invalid_eid) : eecs::invalid_eid;
-        const auto border = border_id != eecs::invalid_eid ? assets.load_border(eecs::wrap_entity(reg, border_id)) : nullptr;
+        const NineRect* border = nullptr;
+        vec4f border_color{};
+        float border_thickness = 0.f;
+        if (border_id != eecs::invalid_eid)
+        {
+            auto asset = eecs::wrap_entity(reg, border_id);
+            if (asset.has(border_color_component))
+            {
+                border_color = asset.get_or(border_color_component, {});
+                border_thickness = asset.get_or(border_thickness_component, 0.f) * view.scale;
+            }
+            else
+                border = assets.load_border(asset);
+        }
+
+        const bool solid_border = border_color.w > 0.f && border_thickness > 0.f;
         const auto background = entity.get_or(COMPID(vec4f, gui_background_color), {});
-        if (background.w > 0.f || border)
+        if (background.w > 0.f || border || solid_border)
         {
             // The frame and fill occupy the padding as well as the content.
             begin_clip(geometry.ancestor_clip);
@@ -142,6 +159,8 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
                 DrawRectangleRec(geometry.bounds, ColorFromNormalized(toRLVec4(background)));
             if (border)
                 draw_9rect(*border, geometry.bounds, view.scale * 2.f, WHITE);
+            if (solid_border)
+                DrawRectangleLinesEx(geometry.bounds, border_thickness, ColorFromNormalized(toRLVec4(border_color)));
             EndScissorMode();
         }
 
