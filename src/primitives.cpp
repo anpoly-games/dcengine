@@ -58,6 +58,56 @@ static void fix_cube_coords(Mesh& mesh, const vec3f& tcMult)
   }
 }
 
+static Model gen_billboard(vec2f bsz)
+{
+    Mesh mesh = { 0 };
+    mesh.triangleCount = 2;
+    mesh.vertexCount = 4;
+
+    mesh.vertices = new float[mesh.vertexCount * 3];
+    mesh.normals = new float[mesh.vertexCount * 3];
+    mesh.texcoords = new float[mesh.vertexCount * 2];
+
+    // 0   1
+    // +--+
+    // | /|
+    // |/ |
+    // +--+
+    // 2   3
+    float vertices[] = {
+        -bsz.x * 0.5f, +bsz.y * 0.5f, 0.f,
+        +bsz.x * 0.5f, +bsz.y * 0.5f, 0.f,
+        -bsz.x * 0.5f, -bsz.y * 0.5f, 0.f,
+        +bsz.x * 0.5f, -bsz.y * 0.5f, 0.f,
+    };
+    float texcoords[] = {
+        1.0f, 0.0f,
+        0.0f, 0.0f,
+        1.0f, 1.0f,
+        0.0f, 1.0f,
+    };
+    float normals[] = {
+        0.0f, 0.0f, -1.0f,
+        0.0f, 0.0f, -1.0f,
+        0.0f, 0.0f, -1.0f,
+        0.0f, 0.0f, -1.0f,
+    };
+    unsigned short indices[] = {
+        0, 1, 2,
+        1, 3, 2
+    };
+
+    memcpy(mesh.vertices, vertices, mesh.vertexCount*3*sizeof(float));
+    memcpy(mesh.texcoords, texcoords, mesh.vertexCount*2*sizeof(float));
+    memcpy(mesh.normals, normals, mesh.vertexCount*3*sizeof(float));
+
+    mesh.indices = (unsigned short *)RL_MALLOC(mesh.triangleCount*3*sizeof(unsigned short));
+    memcpy(mesh.indices, indices, mesh.triangleCount*3*sizeof(unsigned short));
+
+    UploadMesh(&mesh, false);
+    return LoadModelFromMesh(mesh);
+}
+
 void register_primitives(eecs::Registry& reg)
 {
     // TODO: move somewhere
@@ -230,56 +280,17 @@ void register_primitives(eecs::Registry& reg)
         ent.set(COMPID(Model, model), model);
     }, COMPID(const std::string, model_filename));
 
+    eecs::reg_enter(reg, [&](eecs::EntityId eid, vec2f billboard_size2d)
+    {
+        Model model = gen_billboard(billboard_size2d);
+        eecs::set_component(reg, eid, COMPID(Model, model), model);
+    }, COMPS(billboard_size2d));
+
     eecs::reg_enter(reg, [&](eecs::EntityId eid, float billboard_size)
     {
-        Mesh mesh = { 0 };
-        mesh.triangleCount = 2;
-        mesh.vertexCount = 4;
-
-        mesh.vertices = new float[mesh.vertexCount * 3];
-        mesh.normals = new float[mesh.vertexCount * 3];
-        mesh.texcoords = new float[mesh.vertexCount * 2];
-
-        // 0   1
-        // +--+
-        // | /|
-        // |/ |
-        // +--+
-        // 2   3
-        float vertices[] = {
-            -billboard_size * 0.5f, +billboard_size * 0.5f, 0.f,
-            +billboard_size * 0.5f, +billboard_size * 0.5f, 0.f,
-            -billboard_size * 0.5f, -billboard_size * 0.5f, 0.f,
-            +billboard_size * 0.5f, -billboard_size * 0.5f, 0.f,
-        };
-        float texcoords[] = {
-            1.0f, 0.0f,
-            0.0f, 0.0f,
-            1.0f, 1.0f,
-            0.0f, 1.0f,
-        };
-        float normals[] = {
-            0.0f, 0.0f, -1.0f,
-            0.0f, 0.0f, -1.0f,
-            0.0f, 0.0f, -1.0f,
-            0.0f, 0.0f, -1.0f,
-        };
-        unsigned short indices[] = {
-            0, 1, 2,
-            1, 3, 2
-        };
-
-        memcpy(mesh.vertices, vertices, mesh.vertexCount*3*sizeof(float));
-        memcpy(mesh.texcoords, texcoords, mesh.vertexCount*2*sizeof(float));
-        memcpy(mesh.normals, normals, mesh.vertexCount*3*sizeof(float));
-
-        mesh.indices = (unsigned short *)RL_MALLOC(mesh.triangleCount*3*sizeof(unsigned short));
-        memcpy(mesh.indices, indices, mesh.triangleCount*3*sizeof(unsigned short));
-
-        UploadMesh(&mesh, false);
-        Model model = LoadModelFromMesh(mesh);
+        Model model = gen_billboard(vec2f{billboard_size, billboard_size});
         eecs::set_component(reg, eid, COMPID(Model, model), model);
-    }, COMPID(const float, billboard_size));
+    }, COMPS(billboard_size));
 
     eecs::reg_enter(reg, [&](eecs::EntityId eid, Model& model, const Texture2D& texture_diff)
     {
