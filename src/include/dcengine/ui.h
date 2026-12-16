@@ -43,6 +43,7 @@ struct NineRect
 };
 NineRect create_9rect(Image img, int sz);
 void draw_9rect(const NineRect& nr, Rectangle rect, float scale, Color col);
+void draw_9rect(Texture2D texture, int slice_size, Rectangle rect, float scale, Color col);
 
 void draw_tiled_tex(Texture2D tex, Rectangle source, Rectangle dest, float scale, Color col);
 void draw_button_9rect(const NineRect& nrect, Rectangle rect, Font font, const char* text, float fontSize, int spacing, float scaleFactor, Color col, const std::function<void()>& foo);

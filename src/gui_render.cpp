@@ -1,5 +1,4 @@
 #include <dcengine/gui_render.h>
-#include <dcengine/gui_render_assets.h>
 #include "gui_text.h"
 
 #include <dcengine/math.h>
@@ -38,17 +37,6 @@ Rectangle bounds(eecs::EntityWrap& entity, const View& view, vec2f origin)
     return {view.offset.x + origin.x * view.scale, view.offset.y + origin.y * view.scale,
             entity.get_or(COMPID(float, gui_computed_width), 0.f) * view.scale,
             entity.get_or(COMPID(float, gui_computed_height), 0.f) * view.scale};
-}
-
-constexpr auto border_component = COMPID(eecs::EntityId, gui_border);
-constexpr auto border_color_component = COMPID(vec4f, gui_border_color);
-constexpr auto border_thickness_component = COMPID(float, gui_border_thickness);
-constexpr auto image_component = COMPID(eecs::EntityId, gui_image);
-
-bool asset_reference_type_is_valid(const eecs::Registry& reg, eecs::ComponentId<eecs::EntityId> component)
-{
-    const auto holder = reg.holders.find(component.hash);
-    return holder == reg.holders.end() || holder->second.typeHash == typeid(eecs::EntityId).hash_code();
 }
 
 struct NodeGeometry
@@ -118,65 +106,43 @@ eecs::EntityId emit_top_click(eecs::Registry& reg, eecs::EntityId root, const Vi
 }
 }
 
-void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, const View& view)
+void draw_tree(eecs::Registry& reg, eecs::EntityId root, const View& view)
 {
     if (!has_area(view.clip) || !eecs::get_comp_or(reg, root, COMPID(bool, gui_layout_valid), false))
         return;
 
-    const bool valid_border_type = asset_reference_type_is_valid(reg, border_component);
-    if (!valid_border_type)
-        TraceLog(LOG_WARNING, "gui_border must reference a border entity using eid");
-    const bool valid_image_type = asset_reference_type_is_valid(reg, image_component);
-    if (!valid_image_type)
-        TraceLog(LOG_WARNING, "gui_image must reference an image entity using eid");
-
     const auto origin = eecs::get_comp_or(reg, root, COMPID(vec2f, screen_position), {});
     visit_tree(reg, root, view, origin, view.clip, [&](eecs::EntityWrap& entity, const NodeGeometry& geometry)
     {
-        const auto border_id = valid_border_type ? entity.get_or(border_component, eecs::invalid_eid) : eecs::invalid_eid;
-        const NineRect* border = nullptr;
-        vec4f border_color{};
-        float border_thickness = 0.f;
+        const auto border_id = entity.get_or(COMPID(eecs::EntityId, gui_border), eecs::invalid_eid);
+        const auto background = entity.get_or(COMPID(vec4f, gui_background_color), {});
+
+        // The frame and fill occupy the padding as well as the content.
+        begin_clip(geometry.ancestor_clip);
+        if (background.w > 0.f)
+            DrawRectangleRec(geometry.bounds, ColorFromNormalized(toRLVec4(background)));
         if (border_id != eecs::invalid_eid)
         {
-            auto asset = eecs::wrap_entity(reg, border_id);
-            if (asset.has(border_color_component))
-            {
-                border_color = asset.get_or(border_color_component, {});
-                border_thickness = asset.get_or(border_thickness_component, 0.f) * view.scale;
-            }
+            auto border = eecs::wrap_entity(reg, border_id);
+            const auto color = border.get_or(COMPID(vec4f, gui_border_color), {});
+            const float thickness = border.get_or(COMPID(float, gui_border_thickness), 0.f) * view.scale;
+            if (color.w > 0.f && thickness > 0.f)
+                DrawRectangleLinesEx(geometry.bounds, thickness, ColorFromNormalized(toRLVec4(color)));
             else
-                border = assets.load_border(asset);
+            {
+                const auto texture = border.get_or(COMPID(Texture2D, texture_diff), {});
+                const int slice_size = border.get_or(COMPID(int, gui_border_slice_size), 0);
+                draw_9rect(texture, slice_size, geometry.bounds, view.scale * 2.f, WHITE);
+            }
         }
-
-        const bool solid_border = border_color.w > 0.f && border_thickness > 0.f;
-        const auto background = entity.get_or(COMPID(vec4f, gui_background_color), {});
-        if (background.w > 0.f || border || solid_border)
-        {
-            // The frame and fill occupy the padding as well as the content.
-            begin_clip(geometry.ancestor_clip);
-            if (background.w > 0.f)
-                DrawRectangleRec(geometry.bounds, ColorFromNormalized(toRLVec4(background)));
-            if (border)
-                draw_9rect(*border, geometry.bounds, view.scale * 2.f, WHITE);
-            if (solid_border)
-                DrawRectangleLinesEx(geometry.bounds, border_thickness, ColorFromNormalized(toRLVec4(border_color)));
-            EndScissorMode();
-        }
+        EndScissorMode();
 
         if (!has_area(geometry.content_clip))
             return;
-        const auto image_id = valid_image_type ? entity.get_or(image_component, eecs::invalid_eid) : eecs::invalid_eid;
-        Texture2D image{};
-        bool flip_y = false;
-        if (image_id != eecs::invalid_eid)
-        {
-            auto asset = eecs::wrap_entity(reg, image_id);
-            constexpr auto render_texture = COMPID(RenderTexture2D, gui_render_texture);
-            // The image asset borrows its render texture from the caller.
-            flip_y = asset.has(render_texture);
-            image = flip_y ? asset.get_or(render_texture, {}).texture : assets.load_image(asset);
-        }
+        constexpr auto render_texture = COMPID(RenderTexture2D, gui_render_texture);
+        const bool flip_y = entity.has(render_texture);
+        const Texture2D image = flip_y ? entity.get_or(render_texture, {}).texture
+                                       : entity.get_or(COMPID(Texture2D, texture_diff), {});
         constexpr auto text_component = COMPID(std::string, gui_text);
         if (IsTextureValid(image) || entity.has(text_component))
         {
@@ -197,11 +163,8 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
                 const auto style = read_text_style(entity);
                 if (!style)
                     return;
-                const Font* custom_font = style->font != eecs::invalid_eid
-                    ? assets.load_font(eecs::wrap_entity(reg, style->font)) : nullptr;
-                const Font font = custom_font ? *custom_font : GetFontDefault();
                 const float size = style->size * view.scale;
-                const auto measured = measure_font_text(font, text.c_str(), size, style->spacing);
+                const auto measured = measure_font_text(style->font, text.c_str(), size, style->spacing);
                 const auto& box = geometry.content;
                 const float spare_width = box.width - measured.x;
                 float x = box.x;
@@ -210,7 +173,7 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
                 else if (style->align == Justification::End)
                     x += spare_width;
                 const float y = box.y + (box.height - measured.y) * 0.5f;
-                draw_font_with_shadow(font, text.c_str(), std::round(x), std::round(y), size, style->spacing,
+                draw_font_with_shadow(style->font, text.c_str(), std::round(x), std::round(y), size, style->spacing,
                                       ColorFromNormalized(toRLVec4(style->color)));
             }, text_component);
             EndScissorMode();
@@ -218,7 +181,7 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, c
     });
 }
 
-void draw_roots(eecs::Registry& reg, RenderAssets& assets, const View& view)
+void draw_roots(eecs::Registry& reg, const View& view)
 {
     constexpr auto draw_order = COMPID(int, gui_draw_order);
     std::vector<std::pair<int, eecs::EntityId>> roots;
@@ -230,7 +193,7 @@ void draw_roots(eecs::Registry& reg, RenderAssets& assets, const View& view)
 
     std::sort(roots.begin(), roots.end());
     for (const auto& [order, root] : roots)
-        draw_tree(reg, root, assets, view);
+        draw_tree(reg, root, view);
 }
 
 eecs::EntityId hit_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point)

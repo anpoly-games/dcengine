@@ -12,6 +12,7 @@ set(SOURCES
     primitives.cpp
     math.cpp
     textures.cpp
+    fonts.cpp
     level.cpp
     cam.cpp
     renderer.cpp
@@ -19,7 +20,6 @@ set(SOURCES
     ui.cpp
     gui_layout.cpp
     gui_render.cpp
-    gui_render_assets.cpp
     audio.cpp
     player.cpp
     settings.cpp

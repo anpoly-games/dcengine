@@ -1,5 +1,6 @@
 #include <dcengine/gui_layout.h>
 #include <dcengine/math.h>
+#include <raylib.h>
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,6 @@ namespace
 {
 using eecs::EntityId;
 enum class Axis { X, Y };
-constexpr auto image_component = COMPID(EntityId, gui_image);
 
 // Padding or margins on one axis. Leading and trailing are left and right on X,
 // or top and bottom on Y. An Auto margin starts at zero and can absorb spare space.
@@ -42,9 +42,6 @@ public:
         // Mark the layout as invalid until the entire layout process completes successfully
         eecs::EntityWrap root_entity = eecs::wrap_entity(registry, root);
         root_entity.set(COMPID(bool, gui_layout_valid), false);
-        const auto image_holder = registry.holders.find(image_component.hash);
-        if (image_holder != registry.holders.end() && image_holder->second.typeHash != typeid(EntityId).hash_code())
-            return error(root, layout_label, "gui_image must reference an image entity using eid");
         std::vector<EntityId> nodes{root};
         if (validate_tree(nodes)) return 1;
 
@@ -120,14 +117,15 @@ private:
     {
         eecs::EntityWrap entity = eecs::wrap_entity(registry, node);
         const bool has_text = entity.has(COMPID(std::string, gui_text));
-        const bool has_image = entity.has(image_component);
+        const bool has_image = entity.has(COMPID(Texture2D, texture_diff)) ||
+                               entity.has(COMPID(RenderTexture2D, gui_render_texture));
         const bool has_direction = entity.has(COMPID(LayoutDirection, gui_direction));
         if (has_text && has_image)
-            return error(node, layout_label, "gui_text and gui_image cannot be combined on one node");
+            return error(node, layout_label, "gui_text and image content cannot be combined on one node");
         if (has_children && has_text)
             return error(node, layout_label, "gui_text cannot be combined with children");
         if (has_children && has_image)
-            return error(node, layout_label, "gui_image cannot be combined with children");
+            return error(node, layout_label, "Image content cannot be combined with children");
         if (has_children && !has_direction)
             return error(node, layout_label, "gui_direction is required when there are children");
         const Margins margin = entity.get_or(COMPID(Margins, gui_margin), {});

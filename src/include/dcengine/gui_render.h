@@ -8,8 +8,6 @@
 
 namespace gui
 {
-class RenderAssets;
-
 // Maps GUI layout coordinates to a region of the window for drawing and hit testing.
 struct View
 {
@@ -23,10 +21,10 @@ struct View
 
 // Draw visible GUI entities in a valid layout at the root's screen_position.
 // The root defaults to (0, 0) without a screen_position.
-void draw_tree(eecs::Registry& reg, eecs::EntityId root, RenderAssets& assets, const View& view);
+void draw_tree(eecs::Registry& reg, eecs::EntityId root, const View& view);
 
 // Draw valid layout roots in ascending gui_draw_order (default 0), then by entity ID.
-void draw_roots(eecs::Registry& reg, RenderAssets& assets, const View& view);
+void draw_roots(eecs::Registry& reg, const View& view);
 
 // Find the topmost visible GUI entity under a point in window pixels.
 // The candidate overload searches only the supplied IDs. Return eecs::invalid_eid on a miss.

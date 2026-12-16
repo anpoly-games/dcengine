@@ -18,13 +18,17 @@ struct TextStyle
     int spacing;
     vec4f color;
     Justification align;
-    eecs::EntityId font;
+    Font font;
 };
 
 inline std::optional<TextStyle> read_text_style(eecs::EntityWrap& entity)
 {
     const auto style_id = entity.get_or(COMPID(eecs::EntityId, gui_text_style), eecs::invalid_eid);
     auto style = eecs::wrap_entity(entity.reg, style_id);
+    constexpr auto font_component = COMPID(Font, font_loaded);
+    if (!style.has(font_component))
+        return std::nullopt;
+
     const float size = style.get_or(COMPID(float, size), 16.0f);
     const double spacing = style.get_or(COMPID(float, spacing), 3.0f);
     if (!std::isfinite(size) || !std::isfinite(spacing) ||
@@ -32,7 +36,7 @@ inline std::optional<TextStyle> read_text_style(eecs::EntityWrap& entity)
         return std::nullopt;
     const auto color = style.get_or(COMPID(vec4f, color), {1.f, 1.f, 1.f, 1.f});
     const auto align = style.get_or(COMPID(Justification, align), Justification::Center);
-    const auto font = style.get_or(COMPID(eecs::EntityId, font), eecs::invalid_eid);
+    const auto font = style.get_or(font_component, {});
     return TextStyle{size, static_cast<int>(spacing), color, align, font};
 }
 }

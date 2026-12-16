@@ -254,22 +254,24 @@ NineRect create_9rect(Image img, int sz)
   return res;
 }
 
+static void draw_tiled_region(Texture2D tex, Rectangle source, Vector2 size, Vector2 position, float scale, Color col)
+{
+  for (float x = 0; x < size.x; x += source.width)
+  {
+    const float width = std::min(source.width, size.x - x);
+    for (float y = 0; y < size.y; y += source.height)
+    {
+      const float height = std::min(source.height, size.y - y);
+      DrawTexturePro(tex, torect(source.x, source.y, width, height),
+          torect(position.x + x * scale, position.y + y * scale, width * scale, height * scale), {}, 0, col);
+    }
+  }
+}
+
 void draw_tiled_tex(Texture2D tex, Rectangle source, Rectangle dest, float scale, Color col)
 {
-  float x = 0;
-  while (x < source.width)
-  {
-    float ww = std::min((float)tex.width, (float)source.width - x);
-    float y = 0;
-    while (y < source.height)
-    {
-      float hh = std::min((float)tex.height, (float)source.height - y);
-      DrawTexturePro(tex, torect(0, 0, ww, hh),
-          torect(dest.x + x * scale, dest.y + y * scale, ww * scale, hh * scale), Vector2{0, 0}, 0, col);
-      y += hh;
-    }
-    x += ww;
-  }
+  if (tex.width > 0 && tex.height > 0)
+    draw_tiled_region(tex, torect(0, 0, tex.width, tex.height), {source.width, source.height}, {dest.x, dest.y}, scale, col);
 }
 
 void draw_9rect(const NineRect& nr, Rectangle rect, float scale, Color col)
@@ -296,6 +298,32 @@ void draw_9rect(const NineRect& nr, Rectangle rect, float scale, Color col)
     size_t y = i / 3;
     draw_tiled_tex(nr.rects[i], torect(0, 0, hzSz[x], vertSz[y]), torect(hzGrid[x], vertGrid[y], hzSz[x] * scale, vertSz[y] * scale), scale, col);
   }
+}
+
+void draw_9rect(Texture2D texture, int slice_size, Rectangle rect, float scale, Color col)
+{
+  if (!IsTextureValid(texture) || slice_size <= 0 || slice_size > (texture.width - 1) / 2 ||
+      slice_size > (texture.height - 1) / 2)
+    return;
+
+  const float slice = static_cast<float>(slice_size);
+  scale = std::min({scale, rect.width / (2 * slice), rect.height / (2 * slice)});
+  if (scale <= 0.f)
+    return;
+
+  const std::array<float, 4> sourceX{0.f, slice, texture.width - slice, static_cast<float>(texture.width)};
+  const std::array<float, 4> sourceY{0.f, slice, texture.height - slice, static_cast<float>(texture.height)};
+  const float edge = slice * scale;
+  const std::array<float, 4> destX{0.f, edge, rect.width - edge, rect.width};
+  const std::array<float, 4> destY{0.f, edge, rect.height - edge, rect.height};
+
+  for (std::size_t y = 0; y < 3; ++y)
+    for (std::size_t x = 0; x < 3; ++x)
+    {
+      const Rectangle source{sourceX[x], sourceY[y], sourceX[x + 1] - sourceX[x], sourceY[y + 1] - sourceY[y]};
+      const Vector2 size{(destX[x + 1] - destX[x]) / scale, (destY[y + 1] - destY[y]) / scale};
+      draw_tiled_region(texture, source, size, {rect.x + destX[x], rect.y + destY[y]}, scale, col);
+    }
 }
 
 void draw_cube_matrix(const BoundingBox& bbox, const vec3f& pos, float rotation, Color col)
