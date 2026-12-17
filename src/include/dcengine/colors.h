@@ -1,12 +1,40 @@
 #pragma once
 
+inline bool operator==(const Color& lhs, const Color& rhs)
+{
+    return lhs.r == rhs.r && lhs.g == rhs.g && lhs.b == rhs.b && lhs.a == rhs.a;
+}
 
-inline Color conv_12bit(Color in)
+inline bool operator!=(const Color& lhs, const Color& rhs)
+{
+    return !(lhs == rhs);
+}
+
+inline uint8_t c8bit_4bit(uint8_t c8)
+{
+    return uint8_t(((int)c8 + 8) / 17);
+}
+
+inline uint8_t c4bit_8bit(uint8_t c4)
+{
+    return (c4 << 4) | c4;
+}
+
+inline Color col2_12bit(Color in)
 {
     return Color{
-        uint8_t(in.r-in.r%16),
-        uint8_t(in.g-in.g%16),
-        uint8_t(in.b-in.b%16),
+        c4bit_8bit(c8bit_4bit(in.r)),
+        c4bit_8bit(c8bit_4bit(in.g)),
+        c4bit_8bit(c8bit_4bit(in.b)),
+        in.a};
+}
+
+inline Color col2halfbrite(Color in)
+{
+    return Color{
+        c4bit_8bit(c8bit_4bit(in.r) >> 1),
+        c4bit_8bit(c8bit_4bit(in.g) >> 1),
+        c4bit_8bit(c8bit_4bit(in.b) >> 1),
         in.a};
 }
 
