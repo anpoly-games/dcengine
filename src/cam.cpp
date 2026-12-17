@@ -12,6 +12,7 @@
 #include "dcengine/tags.h"
 #include "dcengine/renderer.h"
 #include "dcengine/prefabs.h"
+#include "dcengine/colors.h"
 
 static bool usePalette = true;
 
@@ -160,20 +161,20 @@ static Color apply_palette(Color rgb, const std::vector<Color>& palette, const s
 static void dither_palette(Image rimg, const std::vector<Color>& palette, const std::vector<uint8_t>& lookup,
                            int divisor, int levels)
 {
-    std::vector<vec3i> pixels;
+    std::vector<vec3f> pixels;
     for (int y = 0; y < rimg.height; ++y)
         for (int x = 0; x < rimg.width; ++x)
         {
             Color col = ((Color*)rimg.data)[y * rimg.width + x];
-            pixels.push_back(vec3i{col.r, col.g, col.b});
+            pixels.push_back(col2lab(col));
         }
     for (int y = 0; y < rimg.height; ++y)
         for (int x = 0; x < rimg.width; ++x)
         {
-            vec3i col = pixels[y * rimg.width + x];
-            Color bcol = veci2col(col);
+            vec3f col = pixels[y * rimg.width + x];
+            Color bcol = lab2lrgb(col);
             Color quant = apply_palette(bcol, palette, lookup, divisor, levels);
-            vec3i err = (col - vec3i{quant.r, quant.g, quant.b}) / 8;
+            vec3f err = (col - col2lab(quant)) / 8.f;
             ((Color*)rimg.data)[y * rimg.width + x] = quant;
             if (x < rimg.width - 1)
             {
