@@ -85,17 +85,17 @@ bool is_candidate(std::span<const eecs::EntityId> candidates, eecs::EntityId id)
     return std::find(candidates.begin(), candidates.end(), id) != candidates.end();
 }
 
-eecs::EntityId emit_top_click(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
-                              eecs::EntityId source, std::optional<std::span<const eecs::EntityId>> candidates)
+eecs::EntityId emit_top_event(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                              eecs::EntityId source, std::optional<std::span<const eecs::EntityId>> candidates,
+                              eecs::ComponentId<bool> enabled, eecs::ComponentId<std::string> event_name)
 {
-    constexpr auto click_event = COMPID(std::string, gui_click_event);
     for (const auto target : hit_all(reg, root, view, point))
     {
         if (candidates && !is_candidate(*candidates, target))
             continue;
-        if (!eecs::get_comp_or(reg, target, COMPID(bool, gui_clickable), false))
+        if (!eecs::get_comp_or(reg, target, enabled, false))
             continue;
-        const auto event = eecs::get_comp_or(reg, target, click_event, std::string{});
+        const auto event = eecs::get_comp_or(reg, target, event_name, std::string{});
         if (event.empty())
             continue;
 
@@ -233,12 +233,28 @@ std::vector<eecs::EntityId> hit_all(eecs::Registry& reg, eecs::EntityId root, co
 eecs::EntityId click_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
                          eecs::EntityId source)
 {
-    return emit_top_click(reg, root, view, point, source, std::nullopt);
+    return emit_top_event(reg, root, view, point, source, std::nullopt,
+                          COMPID(bool, gui_clickable), COMPID(std::string, gui_click_event));
 }
 
 eecs::EntityId click_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
                          eecs::EntityId source, std::span<const eecs::EntityId> candidates)
 {
-    return emit_top_click(reg, root, view, point, source, candidates);
+    return emit_top_event(reg, root, view, point, source, candidates,
+                          COMPID(bool, gui_clickable), COMPID(std::string, gui_click_event));
+}
+
+eecs::EntityId hover_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                         eecs::EntityId source)
+{
+    return emit_top_event(reg, root, view, point, source, std::nullopt,
+                          COMPID(bool, gui_hoverable), COMPID(std::string, gui_hover_event));
+}
+
+eecs::EntityId hover_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                         eecs::EntityId source, std::span<const eecs::EntityId> candidates)
+{
+    return emit_top_event(reg, root, view, point, source, candidates,
+                          COMPID(bool, gui_hoverable), COMPID(std::string, gui_hover_event));
 }
 }

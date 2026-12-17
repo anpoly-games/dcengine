@@ -42,4 +42,9 @@ eecs::EntityId click_top(eecs::Registry& reg, eecs::EntityId root, const View& v
                          eecs::EntityId source);
 eecs::EntityId click_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
                          eecs::EntityId source, std::span<const eecs::EntityId> candidates);
+
+eecs::EntityId hover_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                         eecs::EntityId source);
+eecs::EntityId hover_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
+                         eecs::EntityId source, std::span<const eecs::EntityId> candidates);
 }
