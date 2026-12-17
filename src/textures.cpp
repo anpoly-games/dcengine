@@ -1,10 +1,14 @@
 #include <eecs.h>
 #include <raylib.h>
 #include <math.h>
+#include <filesystem>
+#include <cstring>
 
 #include "dcengine/textures.h"
 #include "dcengine/tags.h"
 #include "dcengine/math.h"
+
+namespace fs = std::filesystem;
 
 void register_textures(eecs::Registry& reg)
 {
@@ -14,7 +18,63 @@ void register_textures(eecs::Registry& reg)
         eecs::EntityId texEid = eecs::find_entity(reg, entName.c_str());
         if (texEid == eecs::invalid_eid)
         {
-            Texture2D tex = LoadTexture(texture_filename.c_str());
+            Image img = LoadImage(texture_filename.c_str());
+            const size_t extPos = texture_filename.find_last_of('.');
+            if (extPos != std::string::npos)
+            {
+                int mip = 1;
+                std::string sansExt = texture_filename.substr(0, extPos);
+                std::string extension = texture_filename.substr(extPos, std::string::npos);
+                auto mipFname = [&](int mip) -> std::string { return sansExt + "_mip0" + std::to_string(mip) + extension; };
+                int wd = img.width;
+                int ht = img.height;
+                int mipSize = GetPixelDataSize(wd, ht, img.format);
+                while (fs::exists(mipFname(mip)))
+                {
+                    wd /= 2;
+                    ht /= 2;
+                    mipSize += GetPixelDataSize(wd, ht, img.format); // We assume same format
+                    mip++;
+                }
+
+                // Same loop, but now we actually load and copy the data copy from rtextures.c
+                if (mip > 1)
+                {
+                    void *temp = RL_CALLOC(mipSize, 1);
+                    memcpy(temp, img.data, GetPixelDataSize(img.width, img.height, img.format));
+                    RL_FREE(img.data);
+                    img.data = temp;
+                    img.mipmaps = mip;
+
+                    // Pointer to allocated memory point where store next mipmap level data
+                    unsigned char *nextmip = (unsigned char *)img.data;
+
+                    wd = img.width;
+                    ht = img.height;
+                    mipSize = GetPixelDataSize(wd, ht, img.format);
+                    for (int m = 1; m < mip; ++m)
+                    {
+                        nextmip += mipSize;
+
+                        wd /= 2;
+                        ht /= 2;
+
+                        Image mipImage = LoadImage(mipFname(m).c_str());
+
+                        assert(mipImage.format == img.format);
+                        assert(mipImage.width == wd);
+                        assert(mipImage.height == ht);
+
+                        mipSize = GetPixelDataSize(wd, ht, img.format);
+
+                        memcpy(nextmip, mipImage.data, mipSize);
+
+                        UnloadImage(mipImage);
+                    }
+                }
+            }
+            Texture2D tex = LoadTextureFromImage(img);
+            SetTextureFilter(tex, TEXTURE_FILTER_POINT);
             eecs::create_entity_wrap(reg, entName.c_str())
                 .set(COMPID(Texture2D, texture), tex);
             eecs::set_component(reg, eid, COMPID(Texture2D, texture_diff), tex);
