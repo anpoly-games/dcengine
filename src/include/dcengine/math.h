@@ -298,3 +298,23 @@ inline T safediv(T num, T denom)
     return num / denom;
 }
 
+template<typename T>
+struct mat33
+{
+    vec3<T> row0, row1, row2;
+
+    mat33() = default;
+    mat33(T m00, T m01, T m02, T m10, T m11, T m12, T m20, T m21, T m22)
+    : row0(m00, m01, m02), row1(m10, m11, m12), row2(m20, m21, m22)
+    {
+    }
+};
+
+template<typename T>
+vec3<T> operator*(const mat33<T>& mat, const vec3<T>& vec)
+{
+    return vec3<T>(mat.row0.dot(vec), mat.row1.dot(vec), mat.row2.dot(vec));
+}
+
+using mat33f = mat33<float>;
+

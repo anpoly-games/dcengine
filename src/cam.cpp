@@ -166,15 +166,15 @@ static void dither_palette(Image rimg, const std::vector<Color>& palette, const 
         for (int x = 0; x < rimg.width; ++x)
         {
             Color col = ((Color*)rimg.data)[y * rimg.width + x];
-            pixels.push_back(col2lab(col));
+            pixels.push_back(col2vec(col));
         }
     for (int y = 0; y < rimg.height; ++y)
         for (int x = 0; x < rimg.width; ++x)
         {
             vec3f col = pixels[y * rimg.width + x];
-            Color bcol = lab2lrgb(col);
+            Color bcol = vec2col(col);
             Color quant = apply_palette(bcol, palette, lookup, divisor, levels);
-            vec3f err = (col - col2lab(quant)) / 8.f;
+            vec3f err = (col - col2vec(quant)) / 8.f;
             ((Color*)rimg.data)[y * rimg.width + x] = quant;
             if (x < rimg.width - 1)
             {

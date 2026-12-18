@@ -47,6 +47,26 @@ inline vec3f col2vec(Color in)
     };
 }
 
+constexpr float kColorGamma = 2.4f;
+
+inline vec3f srgb2lrgb(vec3f in)
+{
+    auto f = [](float c) -> float { return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, kColorGamma); };
+    return vec3f{
+        f(in.x),
+        f(in.y),
+        f(in.z)};
+}
+
+inline vec3f lrgb2srgb(vec3f in)
+{
+    auto fi = [](float c) -> float { return c <= 0.0031308f ? c * 12.92f : (1.055f * powf(c, 1.f/kColorGamma) - 0.055f); };
+    return vec3f{
+        fi(in.x),
+        fi(in.y),
+        fi(in.z)};
+}
+
 inline Color vec2col(vec3f in)
 {
     return Color{
@@ -57,16 +77,66 @@ inline Color vec2col(vec3f in)
     };
 }
 
+inline vec3f col2lrgb(Color col)
+{
+    return srgb2lrgb(col2vec(col));
+}
+
+inline Color lrgb2col(vec3f in)
+{
+    return vec2col(lrgb2srgb(in));
+}
+
 inline vec3f col2xyz(Color col)
 {
-    vec3f lin = col2vec(col);
-    vec3f m0{0.4124564f, 0.3575761f, 0.1804375f};
-    vec3f m1{0.2126729f, 0.7151522f, 0.0721750f};
-    vec3f m2{0.0193339f, 0.1191920f, 0.9503041f};
-    float X = m0.dot(lin);
-    float Y = m1.dot(lin);
-    float Z = m2.dot(lin);
-    return vec3f{X, Y, Z};
+    vec3f lin = srgb2lrgb(col2vec(col));
+    const mat33f m(
+            0.4124564f, 0.3575761f, 0.1804375f,
+            0.2126729f, 0.7151522f, 0.0721750f,
+            0.0193339f, 0.1191920f, 0.9503041f);
+    return m * lin;
+}
+
+inline vec3f xyz2oklab(vec3f xyz)
+{
+    const mat33f m1(
+            0.8189330101, 0.3618667424, -0.1288597137,
+            0.0329845436, 0.9293118715, 0.0361456387,
+            0.0482003018, 0.2643662691, 0.6338517070);
+
+    const mat33f m2(
+            0.2104542553, 0.7936177850, -0.0040720468,
+            1.9779984951, -2.4285922050, 0.4505937099,
+            0.0259040371, 0.7827717662, -0.8086757660);
+
+    const vec3f lms = m1 * xyz;
+    const vec3f lms_prime(
+            powf(lms.x, 1.f/3.f),
+            powf(lms.y, 1.f/3.f),
+            powf(lms.z, 1.f/3.f));
+
+    return m2 * lms_prime;
+}
+
+inline vec3f oklab2xyz(vec3f oklab)
+{
+
+   const mat33f m1i(
+           1.227014,  -0.557800,   0.281256,
+           -0.040580,   1.112257,  -0.071677,
+           -0.076381,  -0.421482,   1.586163);
+   const mat33f m2i(
+           1.000000,   0.396338,   0.215804,
+           1.000000,  -0.105561,  -0.063854,
+           1.000000,  -0.089484,  -1.291486);
+
+   const vec3f lms_prime = m2i * oklab;
+   const vec3f lms(
+           powf(lms_prime.x, 3.f),
+           powf(lms_prime.y, 3.f),
+           powf(lms_prime.z, 3.f));
+
+   return m1i * lms;
 }
 
 constexpr float klab_delta = 6.f / 29.f;
@@ -98,7 +168,7 @@ inline vec3f lab2xyz(vec3f lab)
     return vec3f{X, Y, Z};
 }
 
-inline Color xyz2lrgb(vec3f xyz)
+inline vec3f xyz2lrgb(vec3f xyz)
 {
     // inverse of m0/m1/m2 from col2xyz
     vec3f im0{3.240455,  -1.537139,  -0.498532};
@@ -107,7 +177,7 @@ inline Color xyz2lrgb(vec3f xyz)
     float R = im0.dot(xyz);
     float G = im1.dot(xyz);
     float B = im2.dot(xyz);
-    return vec2col(vec3f(R, G, B));
+    return vec3f(R, G, B);
 }
 
 inline vec3f col2lab(Color col)
@@ -115,8 +185,13 @@ inline vec3f col2lab(Color col)
     return xyz2lab(col2xyz(col));
 }
 
-inline Color lab2lrgb(vec3f lab)
+inline Color lab2col(vec3f lab)
 {
-    return xyz2lrgb(lab2xyz(lab));
+    return vec2col(lrgb2srgb(xyz2lrgb(lab2xyz(lab))));
+}
+
+inline vec3f col2oklab(Color col)
+{
+    return xyz2oklab(col2xyz(col));
 }
 
