@@ -132,7 +132,7 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, const View& view)
             {
                 const auto texture = border.get_or(COMPID(Texture2D, texture_diff), {});
                 const int slice_size = border.get_or(COMPID(int, gui_border_slice_size), 0);
-                draw_9rect(texture, slice_size, geometry.bounds, view.scale * 2.f, WHITE);
+                draw_9rect(texture, slice_size, geometry.bounds, view.scale, WHITE);
             }
         }
         EndScissorMode();
