@@ -26,6 +26,16 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, const View& view);
 // Draw valid layout roots in ascending gui_draw_order (default 0), then by entity ID.
 void draw_roots(eecs::Registry& reg, const View& view);
 
+// Return the frontmost visible, valid gui_modal root, or eecs::invalid_eid.
+eecs::EntityId top_modal(eecs::Registry& reg);
+
+// Route input in reverse draw order, stopping after the first modal root even on a miss.
+// Events use eecs::invalid_eid as source. Return the target or eecs::invalid_eid on a miss.
+eecs::EntityId click_roots(eecs::Registry& reg, const View& view, Vector2 point);
+
+// Call once per frame. Emit exit and enter on target changes, then hover on the current target.
+eecs::EntityId hover_roots(eecs::Registry& reg, const View& view, Vector2 point);
+
 // Find the topmost visible GUI entity under a point in window pixels.
 // The candidate overload searches only the supplied IDs. Return eecs::invalid_eid on a miss.
 eecs::EntityId hit_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point);

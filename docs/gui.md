@@ -105,8 +105,40 @@ event on the same node. To show both text and an image, give each its own box.
 
 ## Mouse input
 
+Call `gui::hover_roots(reg, view, point)` once per frame, even when the mouse
+hasn't moved. Call `gui::click_roots(reg, view, point)` when a click occurs.
+Each call returns the first eligible target or `eecs::invalid_eid` on a miss.
+The event source is `eecs::invalid_eid`.
+
+`draw_roots` draws visible, valid roots by ascending `gui_draw_order` (an
+`int`, default 0), breaking ties by entity ID. Input follows the reverse
+order. A root with `gui_modal : bool = "true"` blocks input to every root
+behind it, even when the pointer is outside its bounds. Roots in front
+remain interactive. `gui::top_modal(reg)` returns the frontmost such root
+or `eecs::invalid_eid` when none is active.
+
+### Hover events
+
+Set `gui_hoverable` to `true` and supply at least one nonempty event name.
+All three event components are optional strings.
+
+| Component | When the event fires |
+| --- | --- |
+| `gui_hover_exit_event` | Once on the previous target when it loses hover. |
+| `gui_hover_enter_event` | Once on the new target when it gains hover. |
+| `gui_hover_event` | On each call with a target, including the first. |
+
+`hover_roots` dispatches events in the order above and maintains the
+`gui_hovered` tag on the current target in each registry. Hiding a target
+or opening a modal above it triggers an exit on the next call.
+
+### Single-root input
+
 `hit_top` returns the topmost visible entity under a point. `hit_all` returns
 all visible hits in front-to-back order. Both use clipped screen rectangles.
+
+`hover_top` emits only the continuous `gui_hover_event` for one tree.
+It leaves the registry's cross-root hover state alone.
 
 Call `click_top` when a click occurs. It finds the topmost eligible entity under
 the pointer and emits one event. A handler for the event decides what the click

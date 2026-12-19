@@ -2,10 +2,12 @@
 #include "gui_text.h"
 
 #include <dcengine/math.h>
+#include <dcengine/tags.h>
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -83,6 +85,42 @@ void visit_tree(eecs::Registry& reg, eecs::EntityId id, const View& view, vec2f 
 bool is_candidate(std::span<const eecs::EntityId> candidates, eecs::EntityId id)
 {
     return std::find(candidates.begin(), candidates.end(), id) != candidates.end();
+}
+
+std::vector<std::pair<int, eecs::EntityId>> visible_roots(eecs::Registry& reg)
+{
+    std::vector<std::pair<int, eecs::EntityId>> roots;
+    eecs::query_entities(reg, [&](eecs::EntityId root, bool gui_layout_valid)
+    {
+        if (gui_layout_valid && eecs::get_comp_or(reg, root, COMPID(bool, gui_visible), true))
+            roots.emplace_back(eecs::get_comp_or(reg, root, COMPID(int, gui_draw_order), 0), root);
+    }, COMPID(const bool, gui_layout_valid));
+    std::sort(roots.begin(), roots.end());
+    return roots;
+}
+
+template<typename Visit>
+eecs::EntityId route_input(eecs::Registry& reg, const Visit& visit)
+{
+    const auto roots = visible_roots(reg);
+    for (const auto& [order, root] : std::views::reverse(roots))
+    {
+        const auto target = visit(root);
+        if (target != eecs::invalid_eid || eecs::get_comp_or(reg, root, COMPID(bool, gui_modal), false))
+            return target;
+    }
+    return eecs::invalid_eid;
+}
+
+constexpr auto hover_enter = COMPID(std::string, gui_hover_enter_event);
+constexpr auto hover = COMPID(std::string, gui_hover_event);
+constexpr auto hover_exit = COMPID(std::string, gui_hover_exit_event);
+
+void emit_hover_event(eecs::Registry& reg, eecs::EntityId target, eecs::ComponentId<std::string> event_name)
+{
+    const auto event = eecs::get_comp_or(reg, target, event_name, {});
+    if (!event.empty())
+        eecs::emit_event(reg, fnv1StrHash(event.c_str()), target, eecs::invalid_eid);
 }
 
 eecs::EntityId emit_top_event(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
@@ -183,17 +221,66 @@ void draw_tree(eecs::Registry& reg, eecs::EntityId root, const View& view)
 
 void draw_roots(eecs::Registry& reg, const View& view)
 {
-    constexpr auto draw_order = COMPID(int, gui_draw_order);
-    std::vector<std::pair<int, eecs::EntityId>> roots;
-    eecs::query_entities(reg, [&](eecs::EntityId root, bool layout_valid)
-    {
-        if (layout_valid)
-            roots.emplace_back(eecs::get_comp_or(reg, root, draw_order, 0), root);
-    }, COMPID(const bool, gui_layout_valid));
-
-    std::sort(roots.begin(), roots.end());
-    for (const auto& [order, root] : roots)
+    for (const auto& [order, root] : visible_roots(reg))
         draw_tree(reg, root, view);
+}
+
+eecs::EntityId top_modal(eecs::Registry& reg)
+{
+    const auto roots = visible_roots(reg);
+    for (const auto& [order, root] : std::views::reverse(roots))
+        if (eecs::get_comp_or(reg, root, COMPID(bool, gui_modal), false))
+            return root;
+    return eecs::invalid_eid;
+}
+
+eecs::EntityId click_roots(eecs::Registry& reg, const View& view, Vector2 point)
+{
+    return route_input(reg, [&](eecs::EntityId root)
+    {
+        return click_top(reg, root, view, point, eecs::invalid_eid);
+    });
+}
+
+eecs::EntityId hover_roots(eecs::Registry& reg, const View& view, Vector2 point)
+{
+    const auto current = route_input(reg, [&](eecs::EntityId root)
+    {
+        for (const auto target : hit_all(reg, root, view, point))
+        {
+            if (!eecs::get_comp_or(reg, target, COMPID(bool, gui_hoverable), false))
+                continue;
+            for (const auto event : {hover, hover_enter, hover_exit})
+                if (!eecs::get_comp_or(reg, target, event, {}).empty())
+                    return target;
+        }
+        return eecs::invalid_eid;
+    });
+
+    // Keeping the tag on the target clears hover state when the entity is deleted.
+    constexpr auto hovered = COMPID(Tag, gui_hovered);
+    auto previous = eecs::invalid_eid;
+    eecs::query_entities(reg, [&](eecs::EntityId target, Tag gui_hovered)
+    {
+        previous = target;
+    }, hovered);
+
+    if (previous != current)
+    {
+        if (previous != eecs::invalid_eid)
+        {
+            eecs::del_component(reg, previous, hovered);
+            emit_hover_event(reg, previous, hover_exit);
+        }
+        if (current != eecs::invalid_eid)
+        {
+            eecs::set_component(reg, current, hovered, {});
+            emit_hover_event(reg, current, hover_enter);
+        }
+    }
+    if (current != eecs::invalid_eid)
+        emit_hover_event(reg, current, hover);
+    return current;
 }
 
 eecs::EntityId hit_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point)
@@ -248,13 +335,13 @@ eecs::EntityId hover_top(eecs::Registry& reg, eecs::EntityId root, const View& v
                          eecs::EntityId source)
 {
     return emit_top_event(reg, root, view, point, source, std::nullopt,
-                          COMPID(bool, gui_hoverable), COMPID(std::string, gui_hover_event));
+                          COMPID(bool, gui_hoverable), hover);
 }
 
 eecs::EntityId hover_top(eecs::Registry& reg, eecs::EntityId root, const View& view, Vector2 point,
                          eecs::EntityId source, std::span<const eecs::EntityId> candidates)
 {
     return emit_top_event(reg, root, view, point, source, candidates,
-                          COMPID(bool, gui_hoverable), COMPID(std::string, gui_hover_event));
+                          COMPID(bool, gui_hoverable), hover);
 }
 }
