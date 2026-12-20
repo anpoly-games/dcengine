@@ -342,6 +342,19 @@ void register_editor(eecs::Registry& reg)
                     DrawBillboard(camera, tex, toRLVec3(position), billboard_size, YELLOW);
                 }, COMPID(const vec3f, position), COMPID(const Texture2D, texture_diff), COMPID(const float, billboard_size), COMPID(Tag, billboard));
 
+                best.query_comps([&](const std::string& prefab, const vec3f& position)
+                {
+                    float scaleFactor = 1.f;
+                    eecs::query_entities(reg, [&](eecs::EntityId, float window_scaleFactor)
+                    {
+                        scaleFactor = window_scaleFactor;
+                    }, COMPID(const float, window_scaleFactor));
+                    Vector3 screenPos = GetWorldToScreen3dEx(reg, toRLVec3(position), camera);
+                    EndMode3D();
+                    draw_centered_font_with_shadow(GetFontDefault(), prefab.c_str(), torect(screenPos.x, screenPos.y, 0.f, 0.f), 12.f * scaleFactor, 3, WHITE);
+                    BeginMode3D(camera);
+                }, COMPS(prefab, position));
+
                 if (IsMouseButtonReleased(0) && !best.has(COMPID(Tag, Door)) && !best.has(COMPID(Tag, wall)))
                     selectedEntity = bestEntity;
                 if (IsMouseButtonReleased(1))
