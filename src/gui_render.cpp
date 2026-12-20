@@ -51,7 +51,7 @@ struct NodeGeometry
 
 template<typename Visit>
 void visit_tree(eecs::Registry& reg, eecs::EntityId id, const View& view, vec2f origin,
-                Rectangle ancestor_clip, const Visit& visit)
+                Rectangle ancestor_clip, const Visit& visit, bool overlay = false)
 {
     auto entity = eecs::wrap_entity(reg, id);
     if (!entity.get_or(COMPID(bool, gui_visible), true))
@@ -68,18 +68,22 @@ void visit_tree(eecs::Registry& reg, eecs::EntityId id, const View& view, vec2f 
     };
     const Rectangle content_clip = GetCollisionRec(ancestor_clip, content);
     visit(entity, NodeGeometry{box, content, ancestor_clip, content_clip});
+    if (overlay || !has_area(content_clip)) return;
 
-    if (has_area(content_clip))
+    const auto child_origin = [&](eecs::EntityId child)
     {
-        entity.query_comp([&](const std::vector<eecs::EntityId>& children)
-        {
-            for (const auto child : children)
-            {
-                const auto offset = eecs::get_comp_or(reg, child, COMPID(vec2f, gui_local_position), {});
-                visit_tree(reg, child, view, origin + offset, content_clip, visit);
-            }
-        }, COMPID(const std::vector<eecs::EntityId>, gui_children));
-    }
+        return origin + eecs::get_comp_or(reg, child, COMPID(vec2f, gui_local_position), {});
+    };
+    entity.query_comp([&](const std::vector<eecs::EntityId>& gui_children)
+    {
+        for (auto child : gui_children)
+            visit_tree(reg, child, view, child_origin(child), content_clip, visit);
+    }, COMPS(gui_children));
+    entity.query_comp([&](const std::vector<eecs::EntityId>& gui_overlay_children)
+    {
+        for (auto child : gui_overlay_children)
+            visit_tree(reg, child, view, child_origin(child), content_clip, visit, true);
+    }, COMPS(gui_overlay_children));
 }
 
 bool is_candidate(std::span<const eecs::EntityId> candidates, eecs::EntityId id)

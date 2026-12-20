@@ -301,6 +301,14 @@ private:
         if (!std::isfinite(parent_content_size) || parent_content_size < 0)
             return axis_error(parent, axis, "Invalid content size");
 
+        // TODO - THIS IS A GIANT HACK. Overlays are leaves outside the normal layout pass.
+        // Measure them against the finished parent and align independently on both axes.
+        const auto overlays = eecs::get_comp_or(registry, parent, COMPID(std::vector<EntityId>, gui_overlay_children), {});
+        for (EntityId overlay : overlays)
+            eecs::set_component(registry, overlay, computed_component(axis), -1.0f);
+        if (measure_children_on_axis(parent, axis, overlays) != 0) return 1;
+        if (align_children_on_axis(axis, overlays, content_start, parent_content_size) != 0) return 1;
+
         const auto children = children_of(parent);
         if (children.empty()) return 0;
         if (measure_children_on_axis(parent, axis, children) != 0) return 1;
