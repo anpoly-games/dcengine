@@ -70,6 +70,34 @@ void register_level(eecs::Registry& reg)
         }, COMPID(std::set<vec3i>, level_xWalls), COMPID(std::set<vec3i>, level_zWalls));
     }, COMPID(const vec3f, position), COMPID(const float, rotation), COMPID(const Tag, wall));
 
+    eecs::reg_enter(reg, [&](eecs::EntityId, const vec3f& position, float rotation, Tag ladder)
+    {
+        eecs::query_entities(reg, [&](eecs::EntityId, std::set<vec3i>& level_xWalls, std::set<vec3i>& level_zWalls)
+        {
+            const int dir = fabsf(sinf(rotation * DEG2RAD)) < 0.5f ? 0 : 1;
+            const int x = floorf(position.x);
+            const int z = floorf(position.z);
+            std::set<vec3i>& toAdd = dir == 0 ? level_xWalls : level_zWalls;
+            toAdd.insert(vec3i(x, int(floorf(position.y)), z));
+            toAdd.insert(vec3i(x + (1-dir), int(floorf(position.y)), z + dir));
+        }, COMPID(std::set<vec3i>, level_xWalls), COMPID(std::set<vec3i>, level_zWalls));
+    }, COMPS(position, rotation, ladder));
+    /*
+    eecs::reg_system(reg, [&](eecs::EntityId, std::set<vec3i>& level_xWalls, std::set<vec3i>& level_zWalls)
+    {
+        for (const vec3i& xw : level_xWalls)
+        {
+            vec3f pos(xw.x - 0.5f, xw.y + 0.5f, xw.z);
+            DrawCube(toRLVec3(pos), 0.01f, 1.f, 1.f, Color{255, 255, 0, 150});
+        }
+        for (const vec3i& zw : level_zWalls)
+        {
+            vec3f pos(zw.x, zw.y + 0.5f, zw.z - 0.5f);
+            DrawCube(toRLVec3(pos), 1.f, 1.f, 0.01f, Color{255, 255, 0, 150});
+        }
+    }, COMPS(level_xWalls, level_zWalls));
+    */
+
     eecs::reg_enter(reg, [&](eecs::EntityId, const vec3f& position, float rotation, Tag door, Tag closed)
     {
         eecs::query_entities(reg, [&](eecs::EntityId, std::set<vec3i>& level_xWalls, std::set<vec3i>& level_zWalls)
