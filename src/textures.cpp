@@ -67,7 +67,7 @@ void register_textures(eecs::Registry& reg)
                         if (ht < 1) ht = 1;
 
                         mipSize = GetPixelDataSize(wd, ht, img.format);
-                        if (fs::exists(mipFname(mip)))
+                        if (fs::exists(mipFname(m)))
                         {
                             Image mipImage = LoadImage(mipFname(m).c_str());
 
@@ -76,6 +76,9 @@ void register_textures(eecs::Registry& reg)
                             assert(mipImage.height == ht);
 
                             memcpy(nextmip, mipImage.data, mipSize);
+
+                            UnloadImage(imCopy);
+                            imCopy = ImageCopy(mipImage);
 
                             UnloadImage(mipImage);
                         }
