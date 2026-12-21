@@ -84,6 +84,13 @@ void register_renderer(eecs::Registry& reg)
             const float angle = 90.f - atan2f(camDir.z, camDir.x) * RAD2DEG;
             rotation = angle;
         }, COMPID(float, rotation), COMPID(const vec3f, position), COMPID(Tag, billboard));
+        eecs::query_entities(reg, [&](eecs::EntityId eid, vec3f& modelOffs, const vec3f& camRelativeDisplacement)
+        {
+            const vec3f camDir = tov3(camera.target) - tov3(camera.position);
+            const vec3f camLeft{camDir.z, camDir.y, -camDir.x};
+            const vec3f camUp = tov3(camera.up);
+            modelOffs = camDir * camRelativeDisplacement.z + camUp * camRelativeDisplacement.y + camLeft * camRelativeDisplacement.x;
+        }, COMPS(modelOffs, camRelativeDisplacement));
 
         eecs::query_entities(reg, [&](eecs::EntityId eid, Model& model, const vec3f& position, Texture2D texture_diff)
         {

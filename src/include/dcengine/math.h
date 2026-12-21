@@ -304,6 +304,7 @@ struct mat33
     vec3<T> row0, row1, row2;
 
     mat33() = default;
+    mat33(const vec3<T>& r0, const vec3<T>& r1, const vec3<T>& r2) : row0(r0), row1(r1), row2(r2) {}
     mat33(T m00, T m01, T m02, T m10, T m11, T m12, T m20, T m21, T m22)
     : row0(m00, m01, m02), row1(m10, m11, m12), row2(m20, m21, m22)
     {
