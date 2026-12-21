@@ -29,10 +29,12 @@ void register_textures(eecs::Registry& reg)
                 int wd = img.width;
                 int ht = img.height;
                 int mipSize = GetPixelDataSize(wd, ht, img.format);
-                while (fs::exists(mipFname(mip)))
+                while ((wd != 1) || (ht != 1))
                 {
-                    wd /= 2;
-                    ht /= 2;
+                    if (wd != 1) wd /= 2;
+                    if (ht != 1) ht /= 2;
+                    if (wd < 1) wd = 1;
+                    if (ht < 1) ht = 1;
                     mipSize += GetPixelDataSize(wd, ht, img.format); // We assume same format
                     mip++;
                 }
@@ -52,6 +54,8 @@ void register_textures(eecs::Registry& reg)
                     wd = img.width;
                     ht = img.height;
                     mipSize = GetPixelDataSize(wd, ht, img.format);
+                    Image imCopy = ImageCopy(img);
+
                     for (int m = 1; m < mip; ++m)
                     {
                         nextmip += mipSize;
@@ -59,18 +63,29 @@ void register_textures(eecs::Registry& reg)
                         wd /= 2;
                         ht /= 2;
 
-                        Image mipImage = LoadImage(mipFname(m).c_str());
-
-                        assert(mipImage.format == img.format);
-                        assert(mipImage.width == wd);
-                        assert(mipImage.height == ht);
+                        if (wd < 1) wd = 1;
+                        if (ht < 1) ht = 1;
 
                         mipSize = GetPixelDataSize(wd, ht, img.format);
+                        if (fs::exists(mipFname(mip)))
+                        {
+                            Image mipImage = LoadImage(mipFname(m).c_str());
 
-                        memcpy(nextmip, mipImage.data, mipSize);
+                            assert(mipImage.format == img.format);
+                            assert(mipImage.width == wd);
+                            assert(mipImage.height == ht);
 
-                        UnloadImage(mipImage);
+                            memcpy(nextmip, mipImage.data, mipSize);
+
+                            UnloadImage(mipImage);
+                        }
+                        else
+                        {
+                            ImageResize(&imCopy, wd, ht);
+                            memcpy(nextmip, imCopy.data, mipSize);
+                        }
                     }
+                    UnloadImage(imCopy);
                 }
             }
             Texture2D tex = LoadTextureFromImage(img);

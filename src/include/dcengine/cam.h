@@ -5,6 +5,7 @@ eecs::EntityId create_cam(eecs::Registry& reg);
 
 void begin_cam(eecs::Registry& reg);
 void end_cam(eecs::Registry& reg);
+void pre_render_cam(eecs::Registry& reg);
 void render_cam(eecs::Registry& reg);
 void begin_postcam(eecs::Registry& reg);
 void end_postcam(eecs::Registry& reg);

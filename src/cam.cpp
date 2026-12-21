@@ -87,7 +87,7 @@ void register_cam(eecs::Registry& reg)
 
 void begin_cam(eecs::Registry& reg)
 {
-    if (IsKeyPressed(KEY_P))
+    if (IsKeyPressed(KEY_P) && false)
         usePalette = !usePalette;
 
     eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& renderTex)
@@ -213,6 +213,27 @@ static void quantize_frame(Image image, const std::vector<Color>& palette, const
         }
     }
 }
+void pre_render_cam(eecs::Registry& reg)
+{
+    eecs::query_entities(reg, [&](eecs::EntityId eid, RenderTexture2D& renderTex)
+    {
+        eecs::query_entities(reg, [&](eecs::EntityId, const std::vector<Color>& cam_palette,
+                                      const std::vector<uint8_t>& cam_col2palette, int cam_paletteResDiv)
+        {
+            if (!usePalette)
+                return;
+            Image rimg = LoadImageFromTexture(renderTex.texture);
+            dither_palette(rimg, cam_palette, cam_col2palette, cam_paletteResDiv, 256 / cam_paletteResDiv);
+            bool hasImg = eecs::query_components(reg, eid, [&](Image& renderTex_dithered)
+            {
+                UnloadImage(renderTex_dithered);
+                renderTex_dithered = rimg;
+            }, COMPS(renderTex_dithered));
+            if (!hasImg)
+                eecs::set_component(reg, eid, COMPID(Image, renderTex_dithered), rimg);
+        }, COMPS(cam_palette, cam_col2palette, cam_paletteResDiv));
+    }, COMPS(renderTex));
+}
 
 void render_cam(eecs::Registry& reg)
 {
@@ -241,13 +262,13 @@ void render_cam(eecs::Registry& reg)
                 {
                     if (!usePalette)
                         return;
-                    Image rimg = LoadImageFromTexture(renderTex.texture);
-                    hasPalette = true;
-                    dither_palette(rimg, cam_palette, cam_col2palette, cam_paletteResDiv, 256 / cam_paletteResDiv);
-                    static Texture2D dith = LoadTextureFromImage(rimg);
-                    UpdateTexture(dith, rimg.data);
-                    DrawTexturePro(dith, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
-                    UnloadImage(rimg);
+                    eecs::query_components(reg, eid, [&](Image& renderTex_dithered)
+                    {
+                        hasPalette = true;
+                        static Texture2D dith = LoadTextureFromImage(renderTex_dithered);
+                        UpdateTexture(dith, renderTex_dithered.data);
+                        DrawTexturePro(dith, sourceRect, destRect, {0.f, 0.f}, 0.f, WHITE);
+                    }, COMPS(renderTex_dithered));
                 }, COMPS(cam_palette, cam_col2palette, cam_paletteResDiv));
 
                 if (!hasPalette)
