@@ -295,14 +295,15 @@ bool check_occupancy(eecs::Registry& reg, const vec3f& pos)
     vec3i pos3d = pos_to_grid3d(pos);
     eecs::query_entities(reg, [&](eecs::EntityId eid, const vec3f& position, Tag occupiesCell, const vec2f& verticalOccupancy)
     {
-        for (float y = position.y + verticalOccupancy.x; y <= position.y + verticalOccupancy.y; y += 1.f)
+        for (float y = position.y + verticalOccupancy.x; y <= position.y + verticalOccupancy.y - 0.5f; y += 1.f)
             res |= pos_to_grid3d(vec3f(position.x, y, position.z)) == pos3d;
     }, COMPS(position, occupiesCell, verticalOccupancy));
     if (res)
         return res;
     eecs::query_entities(reg, [&](eecs::EntityId eid, const vec3f& position, Tag occupiesCell)
     {
-        res |= pos_to_grid3d(position) == pos3d;
+        float occupancyOffset = eecs::get_comp_or(reg, eid, COMPID(float, occupancyOffset), 0.f);
+        res |= pos_to_grid3d(position + vec3f(0.f, occupancyOffset, 0.f)) == pos3d;
     }, COMPID(const vec3f, position), COMPID(const Tag, occupiesCell));
     return res;
 }
